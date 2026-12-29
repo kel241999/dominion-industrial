@@ -64,7 +64,7 @@ function nameRegions(){
   });
  }
 }
-function bind(s){s.S.mail??=[];s.S.N.forEach(modernize);sim=s;S=s.S;G=s.G;me=s.me;selected=me.cap;nameRegions();initRoutes();civicInit()}
+function bind(s){s.S.mail??=[];s.S.N.forEach(modernize);sim=s;S=s.S;G=s.G;me=s.me;selected=me.cap;nameRegions();initRoutes();civicInit();initCourts()}
 function newWorld(i,seed='Iron Dawn'){
  const s=D.newGame({seed,shape:10,me:-1}),a=s.S;
  a.me={n:i};a.tax=2;a.mo=0;a.events=[];a.log=[];a.trades=[];a.goal=false;
@@ -126,7 +126,7 @@ function advance(){
  if(S.arrived||!me.alive||S.events.length||S.over)return;
  S.day+=30;S.mo++;deliver();frontierTurn();routesTurn();
  for(const n of sim.live()){
- finishWorks(n);
+ officeTurn(n);finishWorks(n);
  let b=budget(n),regions=sim.own(n.i),count=k=>regions.filter(r=>r.res===k).length;
  n.cash+=b.net;n.coal=C(n.coal+n.mines*2+count('Coal')-b.active,0,120);n.iron=C(n.iron+n.mines*(1+n.steel)+count('Iron'),0,120);
  n.grain=C(n.grain+n.farms*(3+2*n.thresher)+count('Grain')-Math.ceil(n.army/4)-Math.ceil(regions.length*.6),0,120);
@@ -321,7 +321,7 @@ function votes(){
  return chambers().slice(1).map((name,i)=>{
  const reform=['equality','charter','pressLaw'].includes(c.draft?.k);
  const base=i%2?me.stab:me.approval;
- const support=C(Math.round(28+base*.5+c.lobby-(i%2&&reform?12:0)-(i%2===0&&S.tax===3?12:0)-(c.draft?.k==='sedition'&&i%2===0?12:0)),0,100);
+ const support=C(Math.round(28+base*.5+(me.office.shift[i]||0)+c.lobby-(i%2&&reform?12:0)-(i%2===0&&S.tax===3?12:0)-(c.draft?.k==='sedition'&&i%2===0?12:0)),0,100);
  return {name,support}
  });
 }
@@ -393,4 +393,121 @@ function civilResult(won){
  else{me.army=Math.max(0,me.army-2);me.stab=Math.max(0,me.stab-6)}
  const msg=won?'Government forces restored control.':'The rebels held. Two regiments lost and stability fell by six.';
  log(msg);return msg
+}
+
+// Opening courts and first transitions, rounded to campaign months.
+// Later reigns and election results are simulated, not a historical timeline.
+const courts=[
+ ['King','George III',240,'George IV','King'],
+ ['First Consul','Napoleon Bonaparte',119,'Jean-Jacques Cambacérès'],
+ ['Holy Roman Emperor','Francis II',422,'Ferdinand I','Emperor'],
+ ['King','Frederick William III',485,'Frederick William IV'],
+ ['Emperor','Paul I',14,'Alexander I'],
+ ['King','Charles IV',98,'Ferdinand VII'],
+ ['Queen','Maria I',194,'John VI','King'],
+ ['King','Gustav IV Adolf',110,'Charles XIII'],
+ ['King','Christian VII',98,'Frederick VI'],
+ ['Commander-in-chief','Toussaint Louverture',180,'Jean-Jacques Dessalines','Head of state'],
+ ['Sultan','Selim III',88,'Mustafa IV'],
+ ['Shah','Fath-Ali Shah',417,'Mohammad Shah'],
+ ['Peshwa','Baji Rao II',221,'Amrit Rao'],
+ ['Emperor','Jiaqing',247,'Daoguang'],
+ ['Shogun','Tokugawa Ienari',448,'Tokugawa Ieyoshi'],
+ ['King','Jeongjo',6,'Sunjo'],
+ ['King','Rama I',111,'Rama II'],
+ ['Asantehene','Osei Kwame Panyin',36,'Opoku Fofie'],
+ ['Sultan','Moulay Sulayman',274,'Moulay Abd al-Rahman'],
+ ['President','John Adams',14,'Thomas Jefferson']
+];
+const crownLine=[[365,'King','William IV'],[449,'Queen','Victoria'],[1212,'King','Edward VII'],[1324,'King','George V']];
+function termDate(m){return D.MONTH[m%12]+' '+(1800+Math.floor(m/12))}
+function initCourts(){
+ for(const n of S.N){
+ if(n.office)continue;
+ const [title,nm,due,heir]=courts[n.i];
+ n.office={title,due,heir,term:n.i===19?48:n.i===1?120:0,round:0,mandate:1,shift:[0,0],vice:n.i===19?'Thomas Jefferson':''};
+ n.leader={nm};
+ if(n.i===19)n.office.session=14;
+ if(n.i===0)n.office.session=30;
+ if(n.i===1){
+ n.office.session=12;
+ n.office.consuls=[{nm:'Jean-Jacques Cambacérès',due:119},{nm:'Charles-François Lebrun',due:59}];
+ }
+ // Catch up legacy saves without replaying political effects or consuming RNG.
+ while(n.office.due<=S.mo)rotateOffice(n,true);renewConsuls(n);
+ while(n.office.session<=S.mo)n.office.session+=sessionLength(n);
+ if(n.i===9&&S.mo>=48)n.office.title='Head of state';
+ if(n.i===2&&S.mo>=55)n.office.title='Emperor';
+ }
+ for(const t of Object.values(S.ties||{})){t.la??=S.N[t.a]?.leader?.nm;t.lb??=S.N[t.b]?.leader?.nm}
+}
+function sessionLength(n){return n.i===19?24:n.i===0?84:12}
+function incumbentScore(n){
+ return Math.round(.7*n.approval+.3*n.stab)+(n.office.campaign||0)-(n===me?Math.floor(tension()/8):0)-Math.max(0,n.office.mandate-2)*8
+}
+function rotateOffice(n,legacy=false){
+ const o=n.office,old=n.leader.nm,i=n.i;
+ const stays=o.term&&!legacy&&!o.retire&&incumbentScore(n)>=50;
+ if(!stays){
+ n.leader.nm=o.heir;o.mandate=1;
+ if(!legacy)for(const [key,t] of Object.entries(S.ties||{}))if(t.a===i||t.b===i)delete S.ties[key];
+ }else o.mandate++;
+ o.round++;
+ if(o.term){
+ o.due+=o.term;
+ if(i===19){
+ const pool=['Thomas Jefferson','James Madison','James Monroe','John Quincy Adams','Andrew Jackson','Martin Van Buren'];
+ if(!stays)o.vice=o.round===1?'Aaron Burr':nominee(o.round,1);
+ o.heir=pool.slice(o.round).find(x=>x!==n.leader.nm)||nominee(o.round,0)
+ }else o.heir=nominee(o.round,2);
+ o.retire=false;o.campaign=0;
+ }else{
+ o.title=o.nextTitle||courts[i][4]||courts[i][0];
+ const next=i===0&&crownLine[o.round-1];
+ if(next){[o.due,o.nextTitle,o.heir]=next}
+ else{
+ o.due+=12*(12+(i*7+o.round*5)%19);
+ o.nextTitle=i===0?'King':o.title;
+ o.heir=royalSuccessor(i,o.round)
+ }
+ }
+ if(!legacy&&(n===me||n!==me&&sim.P(n.i,me.i)?.al))log(n.name+' · '+(stays?old+' retained office.':o.title+' '+n.leader.nm+' succeeded '+old+'.'));
+}
+function nominee(r,type){
+ const first=type===2?['Louis','Pierre','Jean','Charles','Jacques','Henri']:['William','Henry','Charles','James','John','Samuel'];
+ const last=type===2?['Mercier','Laurent','Bernard','Leroux','Duval','Lefèvre','Martin']:['Brooks','Hale','Reed','Cole','Morgan','Hayes','Ward'];
+ return first[(r+type)%6]+' '+last[(r*3+type)%7]
+}
+function royalSuccessor(i,r){
+ const names=['Albert','Henri','Karl','Wilhelm','Nikolai','Alfonso','Pedro','Gustav','Christian','Laurent','Mehmed','Abbas','Madhav Rao','Yong','Tokugawa Haru','Yi Jun','Rama','Osei','Moulay Ali'];
+ return names[i]+' '+(r+4)
+}
+function renewConsuls(n){
+ const o=n.office;
+ for(const [j,x] of (o.consuls||[]).entries()){
+ while(x.due<=S.mo){
+ x.due+=120;
+ if(x.nm===n.leader.nm||n.stab<50)x.nm=nominee(Math.floor(x.due/120)+j+3,2)
+ }
+ }
+}
+function officeTurn(n){
+ const o=n.office;
+ if(n.i===9&&S.mo>=48)o.title='Head of state';
+ if(n.i===2&&S.mo>=55)o.title='Emperor';
+ if(n.i===19&&S.mo===o.due-4&&n===me)log('Presidential term ends in March. Review the ticket in Cabinet.');
+ if(S.mo>=o.due)rotateOffice(n);renewConsuls(n);
+ if(S.mo>=o.session){
+ const change=C(Math.round((n.approval-55)/3),-15,12);
+ o.shift=[change,n.i===19?Math.round((o.shift[1]*2+change)/3):0];
+ if(n.i===1)o.shift[0]=Math.round(change/5);
+ o.session+=sessionLength(n);
+ if(n===me)log(chambers()[0]+' · Membership renewed. Check projected votes in Cabinet.')
+ }
+}
+function seekTerm(retire){
+ const o=me.office;
+ if(!o.term||o.due-S.mo>12||o.retire)return;
+ if(retire)o.retire=true;
+ else if(me.cash>=60&&!o.campaign){me.cash-=60;o.campaign=8}
 }

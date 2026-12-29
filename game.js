@@ -82,7 +82,7 @@ function render(){
  else if(S.arrived)html='<small>Expedition arrived</small><h2>'+(S.arrived.route!=null?routeName(S.routes[S.arrived.route]):S.R[S.arrived.id].nm)+'</h2><p>Campaign paused. Supplies were paid on departure.</p>'+btn('Command in 3D','arrival(true)','gold')+' '+btn('Auto-resolve','arrival(false)')+' '+btn('Stand down','delete S.arrived;save();render()');
  else if(e)html='<small>Decision required</small><h2>'+e[0]+'</h2><p>'+e[1]+'</p><div class="grid">'+btn(e[2]+'<span>+7 approval · +4 stability</span>','decide(true)','gold',e[0]==='Bread prices rise'?me.grain<8:me.cash<(e[2].includes('15')?15:20))+btn(e[3]+'<span>−3 approval</span>','decide(false)')+'</div>';
  else if(view==='Laws')html=head('Constitution & laws')+civicPanel();
- else if(view==='Cabinet')html=head(me.name)+btn((S.civic.war?'Civil war':'Constitution & laws')+' · Unrest '+tension()+'/100',"openView('Laws')",'gold')+lawPanel(me)+'<p>'+me.gov+' · '+me.city+' · '+sim.own(me.i).length+' provinces</p><small>'+(S.goal?'Industrial power achieved':'Campaign objective')+'</small><p>Operate 8 mills, adopt steam power and hold £250 with at least 60% stability. Build an economy or expand by conquest.</p>'+stats({Revenue:'£'+b.income,Expenses:'£'+b.expense,Grain:me.grain,Wars:sim.warsOf(me.i).length+(S.civic.war?1:0)})+'<hr><small>Land tax per province</small><div class="row">'+[1,2,3].map(i=>btn(['Low £1','Normal £2','High £3'][i-1],'S.tax='+i+';save();render()',S.tax===i?'gold':'',i===3&&!!S.civic.laws.tax)).join('')+'</div><p>High taxes lower approval. Low taxes rebuild it. At zero stability or below −£150, your government falls.</p>'+btn('Research',"openView('Research')")+' '+btn('Open industry',"openView('Industry')",'gold');
+ else if(view==='Cabinet')html=head(me.name)+officePanel(me)+btn((S.civic.war?'Civil war':'Constitution & laws')+' · Unrest '+tension()+'/100',"openView('Laws')",'gold')+lawPanel(me)+'<p>'+me.gov+' · '+me.city+' · '+sim.own(me.i).length+' provinces</p><small>'+(S.goal?'Industrial power achieved':'Campaign objective')+'</small><p>Operate 8 mills, adopt steam power and hold £250 with at least 60% stability. Build an economy or expand by conquest.</p>'+stats({Revenue:'£'+b.income,Expenses:'£'+b.expense,Grain:me.grain,Wars:sim.warsOf(me.i).length+(S.civic.war?1:0)})+'<hr><small>Land tax per province</small><div class="row">'+[1,2,3].map(i=>btn(['Low £1','Normal £2','High £3'][i-1],'S.tax='+i+';save();render()',S.tax===i?'gold':'',i===3&&!!S.civic.laws.tax)).join('')+'</div><p>High taxes lower approval. Low taxes rebuild it. At zero stability or below −£150, your government falls.</p>'+btn('Research',"openView('Research')")+' '+btn('Open industry',"openView('Industry')",'gold');
  else if(view==='Research')html=researchPage();
  else if(view==='Industry'||view==='Military'){
  let army=view==='Military';
@@ -104,7 +104,7 @@ function render(){
  else if(n===me)html+=btn('Fortify · £25','me.cash-=25;S.R[selected].fort++;save();render()','',me.cash<25||r.fort>=5)+' '+btn('Recruit forces',"openView('Military')");
  else{
  let p=sim.P(me.i,n.i),op=sim.O(n.i,me.i),sea=!G.adj[r.id].some(x=>!x.sea&&S.R[x.r].owner===me.i);
- html+=lawPanel(n)+stats({Relations:op,Infantry:n.army,Frigates:n.fleet,Provinces:sim.own(n.i).length})+'<hr>';
+ html+=officePanel(n)+lawPanel(n)+stats({Relations:op,Infantry:n.army,Frigates:n.fleet,Provinces:sim.own(n.i).length})+'<hr>';
  if(sim.war(me.i,n.i))html+='<p>'+(sea?'Overseas landing · Fleet required':'Land frontier')+' · Depart now · '+itinerary(me,r.id,true).time+' mo travel · Costs £12 and 4 grain. You have '+me.army+' infantry and '+me.grain+' grain.</p><div class="grid">'+['March · 3D','March · Auto'].map((t,i)=>btn(t,i?'depart(false)':'depart(true)',i?'':'gold')).join('')+btn('Send peace terms',"relation('peace')")+'</div>';
  else html+='<div class="grid">'+btn('Send envoy · £15',"relation('gift')",'',me.cash<15)+btn('Trade · +25 needed',"relation('trade')",'',op<25||S.trades.some(t=>t.includes(n.i)&&t.includes(me.i)))+btn(p.al?'Allied':'Alliance · +50 needed',"relation('alliance')",'',op<50||p.al)+btn(sim.deal(me.i,n.i,'nap')?'Truce active':'Send declaration',"relation('war')",'',!!sim.deal(me.i,n.i,'nap'))+'</div>'
  html+=correspondence(n)
@@ -213,4 +213,27 @@ function civilBattle(){
  const w=S.civic.war;
  if(!w||w.last===S.mo||me.army<3||me.cash<12||me.grain<4)return;
  selected=w.ids[0];launchField(false,false,true)
+}
+function officePanel(n){
+ const o=n.office;
+ let out='<hr><small>'+o.title+'</small><h3>'+n.leader.nm+'</h3>';
+ if(o.term){
+ out+='<p>'+o.term/12+'-year term · Renewal '+termDate(o.due)+'<br>Challenger · '+o.heir+'</p>';
+ if(o.consuls)out+=o.consuls.map((x,j)=>'<p>'+(j?'Third':'Second')+' Consul · '+x.nm+' · Renewal '+termDate(x.due)+'</p>').join('');
+ if(n.i===19)out+='<p>Vice President · '+o.vice+' · 4 years</p>';
+ if(n===me){
+ out+='<p>'+(o.retire?'Standing down':('Retention score '+incumbentScore(n)+' · 50 needed. Approval, stability, unrest and time in office affect the result.'))+' You continue as the nation.</p>';
+ if(o.due-S.mo<=12&&!o.retire)out+=btn('Build support +8 · £60','action(()=>seekTerm(false))','',!!o.campaign||me.cash<60)+btn('Stand down at term end','action(()=>seekTerm(true))');
+ }
+ }else{
+ out+='<p>No fixed term · Expected successor '+o.heir+'</p>';
+ if(n.i===6&&!o.round)out+='<p>Prince Regent João governs for Queen Maria I.</p>';
+ if(n.i===14&&!o.round&&S.mo<192)out+='<p>Imperial court · Emperor Kōkaku</p>';
+ if(n.i===12&&S.mo<96)out+='<p>Chhatrapati · Shahu II</p>';
+ }
+ if(o.session){
+ const details=n.i===19?'House · 2 years. Senate · 6 years, one third renewed every 2 years.':n.i===0?'Commons · Up to 7 years. Lords · No regular election.':'Legislative Body and Tribunate · One fifth renewed yearly. Senate · Life tenure.';
+ out+='<p>'+details+' Next renewal · '+termDate(o.session)+'</p>';
+ }
+ return out+'<hr>'
 }
