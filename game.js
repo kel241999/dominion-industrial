@@ -9,37 +9,38 @@ function focusAt(id){let c=G.land[id];cx=c.x;cy=c.y;scale=Math.max(scale,Math.mi
 function home(){selected=me.cap;focusAt(selected);openView('')}
 function zoom(f){scale=C(scale*f,.15,3);draw()}
 function draw(){
+ if(field){paintField();return}
  const g=ctx;g.save();g.fillStyle='#112d3b';g.fillRect(0,0,W,H);
- g.translate(W/2,H/2+18);g.scale(scale,scale);g.translate(-cx,-cy);
+ g.translate(W/2,H/2+18);g.scale(scale,scale*tilt());g.translate(-cx,-cy);
  g.strokeStyle='#8baea726';g.lineWidth=1/scale;g.beginPath();for(let i=-3000;i<5000;i+=110){g.moveTo(i,-3000);g.lineTo(i,5000);g.moveTo(-3000,i);g.lineTo(5000,i)}g.stroke();
  function path(p){g.beginPath();for(let [x,y] of p)g.lineTo(x,y)}
  for(let l of G.lanes){let a=G.land[l.a],b=G.land[l.b];g.setLineDash([5,7]);g.beginPath();g.moveTo(a.x,a.y);g.quadraticCurveTo(l.cx,l.cy,b.x,b.y);g.strokeStyle='#b5d3d177';g.stroke();g.setLineDash([])}
  for(let c of G.land){let r=S.R[c.r],n=S.N[r.owner];path(c.poly);g.closePath();g.fillStyle=layer?({Coal:'#677981',Iron:'#c6855e',Grain:'#cebc78'})[r.res]:n.col;g.fill();g.fillStyle=r.owner===me.i?'#ffe9b51f':'#1b252e48';g.fill();g.strokeStyle='#13272f88';g.lineWidth=.9/scale;g.stroke();
- if(scale>.45)for(let p of c.dec){g.fillStyle='#152e3070';let x=p.x,y=p.y;if(c.terr==='forest'||c.terr==='mount'||c.terr==='hills'){let h=c.terr==='mount'?11:6;path([[x-5,y],[x,y-h],[x+5,y]]);g.fill()}else g.fillRect(x,y,4,1)}
+ if(!tilted&&scale>.45)for(let p of c.dec){g.fillStyle='#152e3070';let x=p.x,y=p.y;if(c.terr==='forest'||c.terr==='mount'||c.terr==='hills'){let h=c.terr==='mount'?11:6;path([[x-5,y],[x,y-h],[x+5,y]]);g.fill()}else g.fillRect(x,y,4,1)}
  }
  for(let river of G.rivers){path(river.pts);g.strokeStyle='#a0d6d7a0';g.lineWidth=1.6;g.stroke()}
  for(let c of G.land){for(let {e} of c.ed){let edge=G.edges[e],d=G.cells[edge.a===c.id?edge.b:edge.a];if(!d?.land||S.R[d.r].owner!==S.R[c.r].owner){path(edge.pts);g.strokeStyle='#0c2029';g.lineWidth=1.65/scale;g.stroke()}}}
  if(active){path(G.land[selected].poly);g.closePath();g.strokeStyle='#ffe6a0';g.lineWidth=3/scale;g.stroke()}
- g.textAlign='center';g.lineJoin='round';
- for(let n of sim.live().sort((a,b)=>(a===me)-(b===me))){let c=G.land[n.cap];g.save();g.translate(c.x,c.y);g.scale(1/scale,1/scale);g.fillStyle=n===me?'#ffd37d':'#f9eed3';g.strokeStyle='#0a1c25';g.lineWidth=3;g.font='bold 16px Georgia';g.strokeText(n===me?'★':'◆',0,4);g.fillText(n===me?'★':'◆',0,4);g.font='bold '+(scale<.4?10:14)+'px Georgia';let label=scale<.4?n.name.split(' ')[0]:n.name;g.strokeText(label,0,-10);g.fillText(label,0,-10);if(scale>.56){g.font='11px system-ui';g.strokeText(S.R[n.cap].nm,0,20);g.fillText(S.R[n.cap].nm,0,20)}g.restore()}
+ relief(g);g.textAlign='center';g.lineJoin='round';
+ for(let n of sim.live().sort((a,b)=>(a===me)-(b===me))){let c=G.land[n.cap];g.save();g.translate(c.x,c.y);g.scale(1/scale,1/(scale*tilt()));g.fillStyle=n===me?'#ffd37d':'#f9eed3';g.strokeStyle='#0a1c25';g.lineWidth=3;g.font='bold 16px Georgia';g.strokeText(n===me?'★':'◆',0,4);g.fillText(n===me?'★':'◆',0,4);g.font='bold '+(scale<.4?10:14)+'px Georgia';let label=scale<.4?n.name.split(' ')[0]:n.name;g.strokeText(label,0,-10);g.fillText(label,0,-10);if(scale>.56){g.font='11px system-ui';g.strokeText(S.R[n.cap].nm,0,20);g.fillText(S.R[n.cap].nm,0,20)}g.restore()}
  g.restore()
 }
 let drag=null;
-canvas.onpointerdown=e=>{if(!active)return;canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,cx,cy]};
-canvas.onpointermove=e=>{if(!drag)return;cx=drag[2]-(e.clientX-drag[0])/scale;cy=drag[3]-(e.clientY-drag[1])/scale;draw()};
+canvas.onpointerdown=e=>{if(!active||field)return;canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,cx,cy]};
+canvas.onpointermove=e=>{if(!drag)return;cx=drag[2]-(e.clientX-drag[0])/scale;cy=drag[3]-(e.clientY-drag[1])/(scale*tilt());draw()};
 canvas.onpointercancel=()=>drag=null;
 canvas.onpointerup=e=>{if(!drag)return;let tap=Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<7;drag=null;if(!tap)return;
-let c=G.land.find(c=>D.inPoly(c.poly,cx+(e.clientX-W/2)/scale,cy+(e.clientY-H/2-18)/scale));
+let c=G.land.find(c=>D.inPoly(c.poly,cx+(e.clientX-W/2)/scale,cy+(e.clientY-H/2-18)/(scale*tilt())));
 if(c){selected=c.r;openView('Province')}else openView('')};
-canvas.onwheel=e=>zoom(e.deltaY>0?.85:1.18);
+canvas.onwheel=e=>!field&&zoom(e.deltaY>0?.85:1.18);
 function title(){
  let saved;try{saved=JSON.parse(localStorage.getItem(key))}catch{}
  let n=powers[choice];
- start.innerHTML='<small>Grand campaign &nbsp; · &nbsp; January 1800</small><hr><h1>DOMINION</h1><h2>INDUSTRIAL</h2><svg id="etch" viewBox="0 0 360 98" aria-hidden="true"><circle cx="246" cy="47" r="42" fill="#e3b271"/><g fill="#8b9893" opacity=".65"><path d="M57 35Q58 23 86 19T144 4Q132 19 101 23T57 35M151 24Q166 12 190 13T226 5Q216 20 177 19Z"/></g><path fill="#14252c" stroke="#d2b17e" d="M0 87H17V62L39 50V62L54 54V35H62L64 62H85V42H92L94 65L114 50V62L133 50V64H145L148 24H157L159 65H174V46L207 64V86H222V77Q246 26 277 77V86H290V61L311 49V64L333 51V69H360V96H0Z"/><path d="M221 86Q247 35 278 86M0 92H360" stroke="#c0a57e" fill="none"/>'+Array.from({length:26},(_,i)=>'<rect x="'+(23+i*7)+'" y="71" width="3" height="6" fill="#cfaa70"/>').join('')+'</svg><br><small>Choose your power</small><select aria-label="Power" onchange="choice=+this.value;title()">'+powers.map((p,i)=>'<option value="'+i+'" '+(i===choice?'selected':'')+'>'+p[0]+'</option>').join('')+'</select><p>'+n[1]+' · '+n[2]+'<br>'+n[3]+'</p>'+stats({Mills:n[4],Infantry:n[5],Frigates:n[6],Treasury:'£125'})+btn('Begin campaign','begin()','gold')+(saved?btn('Continue · '+saved.N[saved.me.n].name+' · '+D.fdate(saved.day,1800),'loadGame()'):'')+btn('Change map · '+seed,'reroll()')+'<p>20 historical powers on a generated map. Your choices shape an alternate history.</p>'
+ start.innerHTML='<small>Grand campaign &nbsp; · &nbsp; January 1800</small><hr><h1>DOMINION</h1><h2>INDUSTRIAL</h2><svg id="etch" viewBox="0 0 360 98" aria-hidden="true"><circle cx="246" cy="47" r="42" fill="#e3b271"/><g fill="#8b9893" opacity=".65"><path d="M57 35Q58 23 86 19T144 4Q132 19 101 23T57 35M151 24Q166 12 190 13T226 5Q216 20 177 19Z"/></g><path fill="#14252c" stroke="#d2b17e" d="M0 87H17V62L39 50V62L54 54V35H62L64 62H85V42H92L94 65L114 50V62L133 50V64H145L148 24H157L159 65H174V46L207 64V86H222V77Q246 26 277 77V86H290V61L311 49V64L333 51V69H360V96H0Z"/><path d="M221 86Q247 35 278 86M0 92H360" stroke="#c0a57e" fill="none"/>'+Array.from({length:26},(_,i)=>'<rect x="'+(23+i*7)+'" y="71" width="3" height="6" fill="#cfaa70"/>').join('')+'</svg><br><small>Choose your power</small><select aria-label="Power" onchange="choice=+this.value;title()">'+powers.map((p,i)=>'<option value="'+i+'" '+(i===choice?'selected':'')+'>'+p[0]+'</option>').join('')+'</select><p>'+n[1]+' · '+n[2]+'<br>'+n[3]+'</p>'+stats({Mills:n[4],Infantry:n[5],Frigates:n[6],Treasury:'£125'})+btn('Begin campaign','begin()','gold')+btn('Quick battle · 3D','practice()')+(saved?btn('Continue · '+saved.N[saved.me.n].name+' · '+D.fdate(saved.day,1800),'loadGame()'):'')+btn('Change map · '+seed,'reroll()')+'<p>20 historical powers on a generated map. Your choices shape an alternate history.</p>'
 }
 function reroll(){seed='Atlas '+Math.floor(Math.random()*99999);newWorld(choice,seed);fit();title()}
 function begin(){if(localStorage.getItem(key)&&!confirm('Replace your Industrial autosave with a new campaign?'))return;newWorld(choice,seed);play();save();openView('Cabinet')}
-function loadGame(){resume(JSON.parse(localStorage.getItem(key)));play()}
+function loadGame(){resume(JSON.parse(localStorage.getItem(key)));play();if(S.field)enterField(S.field)}
 function play(){active=true;start.hidden=true;hud.hidden=nav.parentElement.hidden=document.querySelector('.tools').hidden=false;home()}
 function stop(){clearInterval(running);running=null}
 function toggle(){if(running)stop();else if(!S.events.length&&!S.over){view='';running=setInterval(tick,1700)}render()}
@@ -57,7 +58,7 @@ function relation(k){
  if(k==='gift'){me.cash-=15;n.cash+=15;sim.op(n.i,me.i,25);return 'Relations improved.'}
  })
 }
-function fight(k){action(()=>{let t=attack(me,S.R[selected],k);return t||'You need 3 infantry, £12, 4 grain and a ship for overseas campaigns.'})}
+function instant(k){action(()=>{let t=attack(me,S.R[selected],k);return t||'You need 3 infantry, £12, 4 grain and a ship for overseas campaigns.'})}
 function decide(yes){action(()=>{let e=S.events.shift();if(yes){if(e===undefined)return;let bread=e[0]==='Bread prices rise';if(bread)me.grain-=8;else me.cash-=e[2].includes('15')?15:20;me.approval=C(me.approval+7,0,100);me.stab=C(me.stab+4,0,100);if(e[0]==='The age of rail')me.research+=20;if(e[0]==='Haitian independence'&&me.i!==9)sim.op(9,me.i,40)}else me.approval=C(me.approval-3,0,100);log(e[0]+' — '+e[yes?2:3]);view='Cabinet'})}
 function exitGame(){stop();save();active=false;start.hidden=false;hud.hidden=nav.parentElement.hidden=document.querySelector('.tools').hidden=true;panel.innerHTML='';notice.textContent='';layer=false;title();fit()}
 function render(){
@@ -81,7 +82,7 @@ function render(){
  else{
  let p=sim.P(me.i,n.i),op=sim.O(n.i,me.i),sea=!G.adj[r.id].some(x=>!x.sea&&S.R[x.r].owner===me.i);
  html+=stats({Relations:op,Infantry:n.army,Frigates:n.fleet,Provinces:sim.own(n.i).length})+'<hr>';
- if(sim.war(me.i,n.i))html+='<p>'+(sea?'Overseas landing · Fleet required':'Land frontier')+' · Each battle costs £12 and 4 grain. You have '+me.army+' infantry and '+me.grain+' grain.</p><div class="grid">'+['Line advance','Artillery barrage','Cavalry flank'].map((t,i)=>btn(t,'fight('+i+')')).join('')+btn('Sign peace',"relation('peace')")+'</div>';
+ if(sim.war(me.i,n.i))html+='<p>'+(sea?'Overseas landing · Fleet required':'Land frontier')+' · Each battle costs £12 and 4 grain. You have '+me.army+' infantry and '+me.grain+' grain.</p><div class="grid">'+['Command in 3D','Auto-resolve'].map((t,i)=>btn(t,i?'instant(0)':'fight(0)',i?'':'gold')).join('')+btn('Sign peace',"relation('peace')")+'</div>';
  else html+='<div class="grid">'+btn('Send envoy · £15',"relation('gift')",'',me.cash<15)+btn('Trade · +25 needed',"relation('trade')",'',op<25||S.trades.some(t=>t.includes(n.i)&&t.includes(me.i)))+btn(p.al?'Allied':'Alliance · +50 needed',"relation('alliance')",'',op<50||p.al)+btn('Declare war',"relation('war')")+'</div>'
  }}
  else if(view==='Gazette')html=head('The Gazette')+S.log.map(x=>'<p>'+x+'</p><hr>').join('');
@@ -89,4 +90,4 @@ function render(){
  panel.innerHTML=html
 }
 function exportGame(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(sim.save())],{type:'application/json'}));a.download='Industrial-'+sim.year()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
-newWorld(0);resize();fit();title();onresize=resize;document.addEventListener('visibilitychange',()=>{if(document.hidden&&active){stop();save();render()}})
+newWorld(0);resize();fit();title();onresize=resize;document.addEventListener('visibilitychange',()=>{if(document.hidden&&field){field.paused=true;fieldUI();if(!field.drill)save()}else if(document.hidden&&active){stop();save();render()}})

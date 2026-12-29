@@ -55,7 +55,7 @@ function budget(n){
 }
 function war(a,b){sim.P(a.i,b.i).al=0;S.trades=S.trades.filter(t=>!(t.includes(a.i)&&t.includes(b.i)));S.wars.push({A:[a.i],B:[b.i],since:S.mo});sim.op(a.i,b.i,-90);sim.op(b.i,a.i,-90);log(a.name+' declares war on '+b.name+'.')}
 function peace(a,b){let w=sim.war(a.i,b.i);S.wars=S.wars.filter(x=>x!==w);log(a.name+' and '+b.name+' sign peace.')}
-function attack(a,r,plan){
+function attack(a,r,plan,outcome){
  let b=sim.n(r.owner),sea=!G.adj[r.id].some(e=>!e.sea&&S.R[e.r].owner===a.i);
  if(a.army<3||a.cash<12||a.grain<4||sea&&!a.fleet)return false;
  a.cash-=12;a.grain-=4;
@@ -63,7 +63,7 @@ function attack(a,r,plan){
  const support=n=>sim.allies(n.i).reduce((v,i)=>v+(sim.n(i).alive?2:0),0);
  let power=(a.army+a.gun*2+a.horse+bonus+support(a)+(sea?a.fleet*2:0))*sim.r.r(.76,1.3);
  let defense=(b.army+b.gun*2+b.horse+support(b)+r.fort*3+(sea?b.fleet*2+4:0))*sim.r.r(.76,1.3);
- let won=power>=defense,loss=Math.min(a.army,won?1:3),other=Math.min(b.army,won?3:1);a.army-=loss;b.army-=other;
+ let won=outcome??(power>=defense),loss=Math.min(a.army,won?1:3),other=Math.min(b.army,won?3:1);a.army-=loss;b.army-=other;
  if(won){r.owner=r.ctrl=a.i;r.fort=0;a.stab-=2;b.stab-=4;
  if(b.cap===r.id){let next=sim.own(b.i)[0];if(next)b.cap=next.id;else{b.alive=false;S.wars=S.wars.filter(w=>!w.A.includes(b.i)&&!w.B.includes(b.i));S.trades=S.trades.filter(t=>!t.includes(b.i));for(let n of sim.live())sim.P(n.i,b.i).al=0;log(b.name+' has fallen.')}}}
  let result=a.name+(won?' captured ':' failed to take ')+r.nm+' from '+b.name+'. Regiments lost '+loss+' / '+other+'.';log(result);return result

@@ -11,3 +11,6 @@ Historical reading
 - https://history.state.gov/countries/haiti
 - https://heritagecollections.parliament.uk/stories/the-transatlantic-slave-trade/
 - https://blog.railwaymuseum.org.uk/shildon-the-cradle-of-the-railways-and-locomotion-no-1/
+
+## 3D field command
+Use Quick battle for independent land and naval exercises, or choose Command in 3D in a hostile province. Select a sector, order a hold or advance and time special orders. Engagements end at 10% strength or after 90 simulated seconds. Overseas engagements abstract the landing into the naval result. The atlas uses orthographic projection with raised objects and a flat political view. Campaign attacks by the AI still resolve automatically.
