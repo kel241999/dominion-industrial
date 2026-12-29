@@ -17,3 +17,6 @@ Use Quick battle for independent land and naval exercises, or choose Command in 
 
 ## Detachments and invention
 Industrial adapts the public Modern engine's squad slots, coordinated advance, suppression recovery, withdrawal, nearest-cover behavior, spline roads, crossroads, oak and home geometry to the lighter Industrial renderer. Detachments share strength with the parent unit. In campaign, open Industry or Military → Research & construction. Research and commissioning are separate purchases. Dates are balance choices. Quick drills use standard early equipment. Test with node squad-test.cjs and node test.cjs.
+
+## Couriers and expeditions
+Campaign orders use month-long ticks. Gazette lists arrivals. Letters and treaties require a return journey, while war notices and gifts take effect on delivery. Trust attaches to the government until individual rulers are implemented. Each power fields one expedition at a time. Travel is an abstraction between province centers, with forces evaluated at arrival. Supplies are spent at departure. Run node dispatch-test.cjs.

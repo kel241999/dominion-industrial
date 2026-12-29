@@ -4,7 +4,7 @@ function practice(sea=false){launchField(true,sea)}
 function fight(){let r=S.R[selected];launchField(false,!G.adj[r.id].some(e=>!e.sea&&S.R[e.r].owner===me.i))}
 function launchField(drill,sea){
  const a=drill?S.N[choice]:me,b=drill?S.N[choice===1?0:1]:S.N[S.R[selected].owner];
- if(!drill&&(a.army<3||a.cash<12||a.grain<4||sea&&!a.fleet))return say('Requires 3 infantry, £12, 4 grain and a ship for a landing.');
+ if(!drill&&(a.army<3||(!S.arrived&&(a.cash<12||a.grain<4))||sea&&!a.fleet))return say('Requires 3 infantry, £12, 4 grain and a ship for a landing.');
  let units=[];
  for(let side of [0,1]){
  let n=side?b:a;
@@ -77,8 +77,8 @@ function fieldFrame(now){
 function withdraw(){if(field.drill||!field.t)leaveField();else{field.paused=true;if(confirm('Withdraw and accept a campaign defeat?'))finishField(false);else fieldUI()}}
 function finishField(won){
  let f=field;if(f.done)return;f.won=won;f.paused=true;
- f.done=f.drill?'Blue strength '+strength(0)+'% · Red strength '+strength(1)+'%. Your campaign is unchanged.':attack(me,S.R[f.target],0,won);
- if(!f.drill){delete S.field;save()}fieldUI()
+ f.done=f.drill?'Blue strength '+strength(0)+'% · Red strength '+strength(1)+'%. Your campaign is unchanged.':attack(me,S.R[f.target],0,won,!!S.arrived);
+ if(!f.drill){delete S.arrived;delete S.field;save()}fieldUI()
 }
 function leaveField(){
  let f=field;cancelAnimationFrame(frameId);field=null;$('command').hidden=true;$('command').innerHTML='';

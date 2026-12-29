@@ -22,7 +22,7 @@ const powers=[
 ['United States','Philadelphia','Federal republic','Growing ports and inland settlement',2,9,4]];
 const key='dominion.industrial.1800.v1', C=D.clamp;
 let sim,S,G,me,selected,view='',running=null;
-function bind(s){s.S.N.forEach(modernize);sim=s;S=s.S;G=s.G;me=s.me;selected=me.cap}
+function bind(s){s.S.mail??=[];s.S.N.forEach(modernize);sim=s;S=s.S;G=s.G;me=s.me;selected=me.cap}
 function newWorld(i,seed='Iron Dawn'){
  const s=D.newGame({seed,shape:10,me:-1}),a=s.S;
  a.me={n:i};a.tax=2;a.mo=0;a.events=[];a.log=[];a.trades=[];a.goal=false;
@@ -50,15 +50,16 @@ function buy(n,j){
 function budget(n){
  let tax=n===me?S.tax:2,land=sim.own(n.i).length,active=Math.min(n.mills,n.coal);
  let income=land*tax+active*(5+3*n.steam+2*n.loom+6*n.power)+3*n.roads+10*n.rail+S.trades.filter(t=>t.includes(n.i)).length*(5+3*n.wire);
+ if(S.ties)for(let t of Object.values(S.ties))if((t.a===n.i||t.b===n.i)&&t.deals.commerce>S.day&&!sim.war(t.a,t.b)&&S.N[t.a].alive&&S.N[t.b].alive)income+=4;
  let expense=Math.ceil(n.army*.6+n.fleet+n.gun+n.horse+n.school+n.rights+sim.warsOf(n.i).length*4);
  return {income,expense,net:income-expense,active}
 }
 function war(a,b){sim.P(a.i,b.i).al=0;S.trades=S.trades.filter(t=>!(t.includes(a.i)&&t.includes(b.i)));S.wars.push({A:[a.i],B:[b.i],since:S.mo});sim.op(a.i,b.i,-90);sim.op(b.i,a.i,-90);log(a.name+' declares war on '+b.name+'.')}
 function peace(a,b){let w=sim.war(a.i,b.i);S.wars=S.wars.filter(x=>x!==w);log(a.name+' and '+b.name+' sign peace.')}
-function attack(a,r,plan,outcome){
+function attack(a,r,plan,outcome,paid=false){
  let b=sim.n(r.owner),sea=!G.adj[r.id].some(e=>!e.sea&&S.R[e.r].owner===a.i);
- if(a.army<3||a.cash<12||a.grain<4||sea&&!a.fleet)return false;
- a.cash-=12;a.grain-=4;
+ if(a.army<3||(!paid&&(a.cash<12||a.grain<4))||sea&&!a.fleet)return false;
+ if(!paid){a.cash-=12;a.grain-=4;}
  let bonus=plan===0?a.army*.25:plan===1?a.gun*3+r.fort:a.horse*3;
  const support=n=>sim.allies(n.i).reduce((v,i)=>v+(sim.n(i).alive?2:0),0);
  let power=(a.army+a.gun*2+a.horse+bonus+support(a)+(sea?a.fleet*2:0))*sim.r.r(.76,1.3);
@@ -79,8 +80,8 @@ const events={
  87:['The slave trade','Britain has outlawed its transatlantic slave trade. Slavery itself continues. Abolitionists call for enforcement.','Back enforcement · £20','Decline funding'],
  300:['The age of rail','Steam railways are now available to states with enough research.','Sponsor engineers · £20','Wait']};
 function advance(){
- if(!me.alive||S.events.length||S.over)return;
- S.day+=30;S.mo++;
+ if(S.arrived||!me.alive||S.events.length||S.over)return;
+ S.day+=30;S.mo++;deliver();
  for(const n of sim.live()){
  let b=budget(n),regions=sim.own(n.i),count=k=>regions.filter(r=>r.res===k).length;
  n.cash+=b.net;n.coal=C(n.coal+n.mines*2+count('Coal')-b.active,0,120);n.iron=C(n.iron+n.mines*(1+n.steel)+count('Iron'),0,120);
@@ -96,8 +97,8 @@ function advance(){
  for(const n of sim.live()){
  if(n===me||!n.alive)continue;
  let foe=sim.live().find(b=>sim.war(n.i,b.i));
- if(!foe&&sim.r.chance(.008)){let t=sim.neigh(n.i).filter(i=>!sim.P(n.i,i).al);if(t.length)war(n,sim.n(sim.r.pick(t)))}
- else if(foe&&sim.r.chance(.17)){let r=sim.r.pick(sim.own(foe.i));if(r)attack(n,r,sim.r.i(0,2))}
+ if(!foe&&sim.r.chance(.008)){let t=sim.neigh(n.i).filter(i=>!sim.P(n.i,i).al);if(t.length)sendOrder(n,sim.n(sim.r.pick(t)),'war')}
+ else if(foe&&sim.r.chance(.17)){let r=sim.r.pick(sim.own(foe.i));if(r)sendOrder(n,foe,'march',r.id,false,sim.r.i(0,2))}
  }
  if(S.mo===48&&S.N[9].alive){S.N[9].name='Haiti';S.N[9].gov='Independent state'}
  if(S.mo===11&&S.N[19].alive){S.N[19].city='Washington';S.R[S.N[19].cap].nm='Washington'}

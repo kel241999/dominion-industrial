@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const context=vm.createContext({console,assert});
-for(const f of ['core','data','geo','sim','industrial'])vm.runInContext(fs.readFileSync(f+'.js','utf8'),context);
+for(const f of ['core','data','geo','sim','industrial','dispatch'])vm.runInContext(fs.readFileSync(f+'.js','utf8'),context);
 vm.runInContext(`
 for(let i=0;i<20;i++){
  newWorld(i);
