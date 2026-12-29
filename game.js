@@ -54,8 +54,7 @@ if(c){selected=c.r;openView('Province')}else openView('')};
 canvas.onwheel=e=>!field&&zoom(e.deltaY>0?.85:1.18);
 function title(){
  let saved;try{saved=JSON.parse(localStorage.getItem(key))}catch{}
- let n=powers[choice];
- start.innerHTML='<small>Grand campaign &nbsp; · &nbsp; January 1800</small><hr><h1>DOMINION</h1><h2>INDUSTRIAL</h2><svg id="etch" viewBox="0 0 360 98" aria-hidden="true"><circle cx="246" cy="47" r="42" fill="#e3b271"/><g fill="#8b9893" opacity=".65"><path d="M57 35Q58 23 86 19T144 4Q132 19 101 23T57 35M151 24Q166 12 190 13T226 5Q216 20 177 19Z"/></g><path fill="#14252c" stroke="#d2b17e" d="M0 87H17V62L39 50V62L54 54V35H62L64 62H85V42H92L94 65L114 50V62L133 50V64H145L148 24H157L159 65H174V46L207 64V86H222V77Q246 26 277 77V86H290V61L311 49V64L333 51V69H360V96H0Z"/><path d="M221 86Q247 35 278 86M0 92H360" stroke="#c0a57e" fill="none"/>'+Array.from({length:26},(_,i)=>'<rect x="'+(23+i*7)+'" y="71" width="3" height="6" fill="#cfaa70"/>').join('')+'</svg><br><small>Choose your power</small><select aria-label="Power" onchange="choice=+this.value;title()">'+powers.map((p,i)=>'<option value="'+i+'" '+(i===choice?'selected':'')+'>'+p[0]+'</option>').join('')+'</select><p>'+n[1]+' · '+n[2]+'<br>'+n[3]+'</p>'+stats({Mills:n[4],Infantry:n[5],Frigates:n[6],Treasury:'£125'})+btn('Begin campaign','begin()','gold')+btn('Quick battle · 3D','practice()')+(saved?btn('Continue · '+saved.N[saved.me.n].name+' · '+D.fdate(saved.day,1800),'loadGame()'):'')+btn('Change map · '+seed,'reroll()')+'<p>20 historical powers on a generated map. Your choices shape an alternate history.</p>'
+ start.innerHTML=frontPage(saved)
 }
 function reroll(){seed='Atlas '+Math.floor(Math.random()*99999);newWorld(choice,seed);fit();title()}
 function begin(){if(localStorage.getItem(key)&&!confirm('Replace your Industrial autosave with a new campaign?'))return;newWorld(choice,seed);play();save();openView('Cabinet')}
@@ -63,7 +62,7 @@ function loadGame(){resume(JSON.parse(localStorage.getItem(key)));play();if(S.fi
 function play(){active=true;start.hidden=true;hud.hidden=nav.parentElement.hidden=document.querySelector('.tools').hidden=false;home()}
 function stop(){clearInterval(running);running=null}
 function toggle(){if(running)stop();else if(!S.arrived&&!S.events.length&&!S.over){view='';running=setInterval(tick,1700)}render()}
-function tick(){let l=S.log[0],risk=tension(),warBefore=S.civic.war;advance();if(!warBefore&&S.civic.war||risk<70&&tension()>=70||S.civic.draft?.due===S.mo){stop();view='Laws'}if(S.influence.alert===S.mo){stop();view='Influence'}if(S.events.length||S.over||S.arrived)stop();if(l!==S.log[0])say(S.log[0]);save();render()}
+function tick(){let l=S.log[0],risk=tension(),warBefore=S.civic.war;advance();if(!warBefore&&S.civic.war||risk<70&&tension()>=70||S.civic.draft?.due===S.mo){stop();view='Laws'}if(S.lastPlague===S.mo){stop();view='Nation'}if(S.influence.alert===S.mo){stop();view='Influence'}if(S.events.length||S.over||S.arrived)stop();if(l!==S.log[0])say(S.log[0]);save();render()}
 function openView(v){stop();view=v;render();panel.scrollTop=0}
 function action(f){let t=f();save();render();if(t)say(t)}
 function build(j){action(()=>buy(me,j)?projects[j][1]+' commissioned.':'Check treasury, iron, research and date requirements.')}
@@ -83,7 +82,8 @@ function render(){
  else if(e)html='<small>Decision required</small><h2>'+e[0]+'</h2><p>'+e[1]+'</p><div class="grid">'+btn(e[2]+'<span>+7 approval · +4 stability</span>','decide(true)','gold',e[0]==='Bread prices rise'?me.grain<8:me.cash<(e[2].includes('15')?15:20))+btn(e[3]+'<span>−3 approval</span>','decide(false)')+'</div>';
  else if(view==='Laws')html=head('Constitution & laws')+civicPanel();
  else if(view==='Influence')html=head('Power & influence')+influencePanel();
- else if(view==='Cabinet')html=head(me.name)+btn('Millionaires & security',"openView('Influence')")+btn('Tourism & performances',"openView('Culture')")+officePanel(me)+btn((S.civic.war?'Civil war':'Constitution & laws')+' · Unrest '+tension()+'/100',"openView('Laws')",'gold')+lawPanel(me)+'<p>'+me.gov+' · '+me.city+' · '+sim.own(me.i).length+' provinces</p><small>'+(S.goal?'Industrial power achieved':'Campaign objective')+'</small><p>Operate 8 mills, adopt steam power and hold £250 with at least 60% stability. Build an economy or expand by conquest.</p>'+stats({Revenue:'£'+b.income,Expenses:'£'+b.expense,Grain:me.grain,Wars:sim.warsOf(me.i).length+(S.civic.war?1:0)})+'<hr><small>Land tax per province</small><div class="row">'+[1,2,3].map(i=>btn(['Low £1','Normal £2','High £3'][i-1],'S.tax='+i+';save();render()',S.tax===i?'gold':'',i===3&&!!S.civic.laws.tax)).join('')+'</div><p>High taxes lower approval. Low taxes rebuild it. At zero stability or below −£150, your government falls.</p>'+btn('Research',"openView('Research')")+' '+btn('Open industry',"openView('Industry')",'gold');
+ else if(view==='Cabinet')html=head(me.name)+btn('Science, health & intelligence',"openView('Nation')",'gold')+btn('Millionaires & security',"openView('Influence')")+btn('Tourism & performances',"openView('Culture')")+officePanel(me)+btn((S.civic.war?'Civil war':'Constitution & laws')+' · Unrest '+tension()+'/100',"openView('Laws')",'gold')+lawPanel(me)+'<p>'+me.gov+' · '+me.city+' · '+sim.own(me.i).length+' provinces</p><small>'+(S.goal?'Industrial power achieved':'Campaign objective')+'</small><p>Operate 8 mills, adopt steam power and hold £250 with at least 60% stability. Build an economy or expand by conquest.</p>'+stats({Revenue:'£'+b.income,Expenses:'£'+b.expense,Grain:me.grain,Wars:sim.warsOf(me.i).length+(S.civic.war?1:0)})+'<hr><small>Land tax per province</small><div class="row">'+[1,2,3].map(i=>btn(['Low £1','Normal £2','High £3'][i-1],'S.tax='+i+';save();render()',S.tax===i?'gold':'',i===3&&!!S.civic.laws.tax)).join('')+'</div><p>High taxes lower approval. Low taxes rebuild it. At zero stability or below −£150, your government falls.</p>'+btn('Research',"openView('Research')")+' '+btn('Open industry',"openView('Industry')",'gold');
+ else if(view==='Nation')html=head('National affairs')+nationalDesk();
  else if(view==='Culture')html=head('Tourism & performances')+culturePanel();
  else if(view==='Research')html=researchPage();
  else if(view==='Industry'||view==='Military'){
@@ -95,7 +95,13 @@ function render(){
  else if(view==='Province'&&r.owner===-1){
  const t=claimRoute(me,r),q=S.claims.find(x=>x.i===me.i);
  html=head(r.nm)+'<small>Unclaimed frontier</small><p>'+G.land[r.id].terr+' · '+r.res+' · First arrival builds a fort.</p>';
- if(q)html+='<p>Regiment en route to '+S.R[q.id].nm+' · '+(q.due-S.mo)+' mo remaining</p>';
+ if(r.community){
+ const a=r.community,blocked=S.claims.some(x=>x.id===r.id);
+ html=head(r.nm)+'<small>Independent settlement</small><p>'+Math.round(r.pop*1000)+' thousand residents · '+a.army+' militia · '+r.res+'</p>';
+ if(t)html+=btn('Purchase by treaty · £'+a.price,"action(()=>settle(me,S.R[selected],'buy'))",'gold',blocked||me.cash<a.price)+btn('Battle for land · £'+t.cost,"action(()=>settle(me,S.R[selected]))",'',blocked||!!q||me.cash<t.cost||me.army<3||me.grain<5)+'<p>'+(blocked?'Expedition underway':t.time+' mo · 5 grain · 3 infantry required')+'</p>';
+ else html+='<p>Requires a shared border or a fleet and coastal access.</p>'
+ }
+ else if(q)html+='<p>Regiment en route to '+S.R[q.id].nm+' · '+(q.due-S.mo)+' mo remaining</p>';
  else if(t)html+='<p>'+(t.land?'Overland':'Coastal landing')+' · '+t.time+' mo · 5 grain · 1 regiment away (3 required). Supplies spent even if beaten there.</p>'+btn('Claim land · £'+t.cost,'action(()=>settle(me,S.R[selected]))','gold',me.cash<t.cost||me.army<3||me.grain<5);
  else html+='<p>Requires a shared land border or a fleet and coastlines at both ends.</p>';
  html+=btn('All frontiers',"openView('World')");
@@ -121,22 +127,14 @@ newWorld(0);resize();fit();title();onresize=resize;document.addEventListener('vi
 function inventions(){
  return '<div class="row">'+btn('Research & construction',"openView(\'Research\')",'gold')+'<small>'+me.research+' research</small></div>'
 }
-function researchPage(){
- return '<div class="row"><h2>Royal & civic works</h2>'+btn('Back',"openView(\'Industry\')")+'</div>'+stats({Research:me.research,Monthly:'+'+(1+me.school),Iron:me.iron,Treasury:'£'+me.cash})+'<p>Major projects</p>'+Object.keys(durations).map(k=>btn(advances.find(a=>a[0]===k)[1],"document.getElementById('work-"+k+"').scrollIntoView()")).join(' ')+'<p>Research a design, then pay to build it. Academies accelerate discovery. Dates are campaign unlocks.</p>'+advances.map(([k,t,y,pts,cost,iron,pre],i)=>{
- let reason=missing(me,i),ready=me.plans[k],label=me[k]?'In service':me.works[k]?'Under construction':ready?'Build · £'+cost+' / '+iron+' iron':'Research · '+pts;
- let site=k==='canal'&&!me[k]?(me.works[k]?S.routes[me.works[k].site]:canalSite(me)):null;
- let detail=durations[k]?'<p>'+pts+' research · £'+cost+' · '+iron+' iron · '+durations[k]+' mo</p>':'';
- if(site)detail+='<p>Site · '+routeName(site)+'</p>'+(me.works[k]?'':btn('Choose route',"openView('Routes')"));
- return '<hr id="work-'+k+'"><div class="row"><h3>'+t+'</h3><small>'+y+'</small></div><p>'+advances[i][7]+'</p>'+detail+'<div class="row">'+btn(label,'action(()=>develop(me,'+i+'))',reason?'':'gold',!!reason)+'<b>'+(me[k]?'✓':reason||(!ready?'Build £'+cost+' · '+iron+' iron':''))+'</b></div>'
- }).join('')
-}
+function researchPage(){return researchDesk()}
 function season(){
- stop();for(let i=0;i<3&&!S.arrived&&!S.events.length&&!S.over;i++){advance();if(S.influence.alert===S.mo){view='Influence';break}}save();render()
+ stop();for(let i=0;i<3&&!S.arrived&&!S.events.length&&!S.over;i++){advance();if(S.lastPlague===S.mo){view='Nation';break}if(S.influence.alert===S.mo){view='Influence';break}}save();render()
 }
 function frontierList(){
  const free=S.R.filter(r=>r.owner===-1),q=S.claims?.find(x=>x.i===me.i);
  return (q?'<p>Expedition to '+S.R[q.id].nm+' · '+(q.due-S.mo)+' mo remaining</p>':'')+
- (free.length?'<details><summary>Unclaimed land · '+free.length+'</summary><p>Ivory dots mark open land. First arrival wins.</p>'+free.map(r=>{
+ (free.length?'<details><summary>Frontiers · '+free.length+'</summary><p>Ivory dots mark independent lands. Select one to see terms.</p>'+free.map(r=>{
  const t=claimRoute(me,r);
  return btn(r.nm+' · '+r.res+' · '+(t?t.time+' mo':'Out of reach'),"selected="+r.id+";focusAt(selected);openView('Province')")
  }).join(' ')+'</details>':'');
@@ -171,8 +169,8 @@ function routesPanel(){
  const n=S.N[t.owner],ours=n===me;
  out+='<hr><small>'+(t.sea?'Sea':'Land')+' · '+n.name+' · '+(guarded(t)?'Protected':'Exposed')+'</small><h3>'+routeName(t)+'</h3>'+btn('Locate','focusAt('+t.a+')');
  if(t.canal||t.works)out+=t.canal?' Canal · +£24/mo ':' Canal under construction ';
- if(ours&&!t.canal&&!t.works&&!me.canal&&!me.works.canal)out+=btn('Select canal site',"me.site="+t.id+";save();openView('Research');document.getElementById('work-canal').scrollIntoView()");
- if(ours)out+=' £'+(t.sea?7:5+4*me.cars)+'/mo '+btn(t.guard?'Recall escort':'Escort · £2/mo',order(t,'guard'));
+ if(ours&&!t.canal&&!t.works&&!me.canal&&!me.works.canal)out+=btn('Select canal site',"me.site="+t.id+";category='Industry';save();openView('Research');document.getElementById('work-canal').scrollIntoView()");
+ if(ours)out+=' £'+(t.sea?7+5*me.steamship:5+4*me.cars)+'/mo '+btn(t.guard?'Recall escort':'Escort · £2/mo',order(t,'guard'));
  else if(!S.voyages.some(v=>v.id===t.id)){
  if(t.until>S.mo)out+=' Permit · '+(t.until-S.mo)+' mo'+(sim.war(me.i,n.i)?' (suspended)':'');
  else if(!sim.war(me.i,n.i))for(const p of [20,35])out+=btn('Offer £'+p,order(t,'offer',p),'',me.cash<p);
@@ -192,13 +190,13 @@ function civicPanel(){
  btn('Negotiate peace · £150','action(negotiateRevolt)','',me.cash<150||S.tax===3||!!c.laws.sedition)+'<p>Requires low or normal taxes and no sedition act.</p>'
  }
  out+='<hr><h3>'+chambers()[0]+'</h3><p>'+votes().map(v=>v.name+' · '+v.support+'%').join('<br>')+'</p><p>Projected support · 67% per body for a charter, 51% for legislation. Approval, stability, taxes, wealthy families and the proposed law influence support.</p>';
- if(me.i===1&&!c.laws.charter)out+='<p>The Tribunate debates proposals. Legislative approval and constitutional review are simplified here.</p>';
+ if(!S.epoch&&me.i===1&&!c.laws.charter)out+='<p>The Tribunate debates proposals. Legislative approval and constitutional review are simplified here.</p>';
  if(me.i===19&&!c.laws.charter)out+='<p>The US Constitution is in force. Drafting a charter proposes a replacement.</p>';
  if(d){
  const [name,,end,,writer,sponsor]=bills[d.k],left=d.due-S.mo;
  out+='<hr><h3>'+name+' '+(d.mode||'')+'</h3><p>'+(left>0?left+' months to vote':'Ready for vote')+' · Needs '+offices[sponsor][0]+'</p>'+
  btn('Seek compromise · £35','action(compromise)','',me.cash<35||c.last===S.mo||c.lobby>=50)+'<p>+10 support once per month, up to +50.</p>'+
- btn('Ratify · £'+end,"action(()=>legalOrder('"+d.k+"'))",'gold',left>0||me.cash<end||!c.staff[sponsor]||votes().some(v=>v.support<(d.k==='charter'?67:51)))+
+ btn(d.sponsored?'Ratify · Sponsored':'Ratify · £'+end,"action(()=>legalOrder('"+d.k+"'))",'gold',left>0||(!d.sponsored&&me.cash<end)||!c.staff[sponsor]||votes().some(v=>v.support<(d.k==='charter'?67:51)))+
  btn('Shelve draft · No refund','action(()=>{delete S.civic.draft;S.civic.lobby=0})')
  }
  out+='<hr><h3>Appointments · £'+me.cash+'</h3><div class="grid">'+Object.entries(offices).map(([k,[name,cost]])=>btn(name+(c.staff[k]?' ✓':' · £'+cost),"action(()=>hireOffice('"+k+"'))",'',c.staff[k]||me.cash<cost)).join('')+'</div>';
@@ -230,12 +228,12 @@ function officePanel(n){
  }
  }else{
  out+='<p>No fixed term · Expected successor '+o.heir+'</p>';
- if(n.i===6&&!o.round)out+='<p>Prince Regent João governs for Queen Maria I.</p>';
+ if(!S.epoch&&n.i===6&&!o.round)out+='<p>Prince Regent João governs for Queen Maria I.</p>';
  if(n.i===14&&!o.round&&S.mo<192)out+='<p>Imperial court · Emperor Kōkaku</p>';
  if(n.i===12&&S.mo<96)out+='<p>Chhatrapati · Shahu II</p>';
  }
  if(o.session){
- const details=n.i===19?'House · 2 years. Senate · 6 years, one third renewed every 2 years.':n.i===0?'Commons · Up to 7 years. Lords · No regular election.':'Legislative Body and Tribunate · One fifth renewed yearly. Senate · Life tenure.';
+ const details=n.i===19?'House · 2 years. Senate · 6 years, one third renewed every 2 years.':n.i===0?'Commons · Up to 7 years. Lords · No regular election.':S.epoch?'National Assembly · 3 years.':'Legislative Body and Tribunate · One fifth renewed yearly. Senate · Life tenure.';
  out+='<p>'+details+' Next renewal · '+termDate(o.session)+'</p>';
  }
  return out+'<hr>'

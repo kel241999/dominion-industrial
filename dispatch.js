@@ -23,7 +23,7 @@ function itinerary(a,id,army=false){
  for(let i=1;i<path.length;i++){
  let p=G.land[path[i-1]],q=G.land[path[i]],sea=G.adj[p.r].find(e=>e.r===q.r)?.sea;
  water||=!!sea;
- let speed=sea?(a.paddle?25:13):a.cars?54:a.rail?36:9+Math.min(6,a.roads);
+ let speed=sea?(a.steamship?34:a.paddle?25:13):a.cars?54:a.rail?36:9+Math.min(6,a.roads);
  if(!army&&a.wire&&!sea)speed=180;
  days+=D.dist(p.x,p.y,q.x,q.y)/speed*(army?1.6:1)*(q.terr==='mount'&&!sea?1.6:1)
  }
@@ -31,7 +31,9 @@ function itinerary(a,id,army=false){
 }
 function messageRoute(a,b){
  const route=itinerary(a,b.cap);
+ if(a.radio&&b.radio)return {...route,time:0,channel:'Wireless'};
  if(a.phone&&b.phone)return {...route,time:0,channel:'Telephone'};
+ if(a.radio)return {...route,time:1,channel:'Wireless'};
  if(a.wire)return {...route,time:1,channel:'Telegraph'};
  return {...route,channel:'Courier'}
 }
@@ -88,7 +90,7 @@ function deliver(){
  if(k==='alliance'&&sim.O(j,i)>=50){p.al=1;note('Alliance signed.');continue}
  note('Proposal declined.')
  }
- if(S.arrived&&S.arrived.route==null&&(!sim.war(me.i,S.arrived.b)||S.R[S.arrived.id].owner!==S.arrived.b||me.army<3)){log('Expedition stood down.');delete S.arrived}
+ if(S.arrived&&!S.arrived.frontier&&S.arrived.route==null&&(!sim.war(me.i,S.arrived.b)||S.R[S.arrived.id].owner!==S.arrived.b||me.army<3)){log('Expedition stood down.');delete S.arrived}
 }
 function dispatchList(){
  let all=S.mail.filter(d=>d.a===me.i||d.b===me.i&&d.k==='march');
@@ -109,10 +111,11 @@ function drawDispatch(g){
 }
 function arrival(manual){
  let d=S.arrived;if(!d)return;selected=d.id;
+ if(d.frontier){if(manual){launchField(false,false);return}resolveSettlement(me,S.R[d.id]);delete S.arrived;save();openView('Gazette');return}
  if(d.route!=null){
  const t=S.routes[d.route],b=S.N[t.owner];
  if(manual){launchField(false,t.sea);return}
- const power=n=>(n.army+(t.sea?n.fleet*2:n.gun*2))*(t.sea?1:1+.35*n.mg);
+ const power=n=>combatFactor(n,n===me?b:me,t.sea)*(n.army+(t.sea?n.fleet*2:n.gun*2))*(t.sea?1:1+.35*n.mg);
  routeResult(power(me)*(.7+sim.r.f()*.6)>power(b)+(guarded(t)?6:0));
  delete S.arrived;save();openView('Routes');return
  }
@@ -141,7 +144,7 @@ function guarded(t){const n=S.N[t.owner];return t.guard&&(t.sea?n.fleet>0:n.army
 function tolls(n){
  let sum=0;
  for(const t of S.routes||[]){
- if(t.owner===n.i)sum+=(t.canal?24:0)+(t.sea?7:5+4*n.cars)-(guarded(t)?2:0);
+ if(t.owner===n.i)sum+=(t.canal?24:0)+(t.sea?7+5*n.steamship:5+4*n.cars)-(guarded(t)?2:0);
  else if(n===me&&t.until>S.mo&&!sim.war(n.i,t.owner))sum+=t.canal?8:4;
  }
  return sum;
