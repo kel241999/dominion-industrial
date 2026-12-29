@@ -75,7 +75,7 @@ function newWorld(i,seed='Iron Dawn'){
  }
  for(let [x,y] of [[0,1],[1,2]])a.wars.push({A:[x],B:[y],since:0});
  for(let [x,y] of [[0,2],[1,5]])s.P(x,y).al=1;
- bind(s);log('The Second Coalition fights France. Select a province or open the cabinet to issue orders.');
+ bind(s);openFrontiers();log('The Second Coalition fights France. Select a province or open the cabinet to issue orders.');
 }
 function log(t){S.log.unshift(sim.date()+' • '+t);S.log.length=Math.min(60,S.log.length)}
 function save(){try{localStorage.setItem(key,JSON.stringify(sim.save()));return true}catch{say('Storage unavailable. Export your campaign in Menu.');return false}}
@@ -123,7 +123,7 @@ const events={
  300:['The age of rail','Steam railways are now available to states with enough research.','Sponsor engineers · £20','Wait']};
 function advance(){
  if(S.arrived||!me.alive||S.events.length||S.over)return;
- S.day+=30;S.mo++;deliver();
+ S.day+=30;S.mo++;deliver();frontierTurn();
  for(const n of sim.live()){
  let b=budget(n),regions=sim.own(n.i),count=k=>regions.filter(r=>r.res===k).length;
  n.cash+=b.net;n.coal=C(n.coal+n.mines*2+count('Coal')-b.active,0,120);n.iron=C(n.iron+n.mines*(1+n.steel)+count('Iron'),0,120);
@@ -131,6 +131,7 @@ function advance(){
  n.research+=1+n.school;
  if(n.press&&S.mo%3===0)n.approval=Math.min(100,n.approval+2);
  if(n!==me&&S.mo%3===0)industryAI(n);
+ abolitionTurn(n);
  let fatigue=sim.atWar(n.i)?1:0,tax=n===me?S.tax:2;
  n.approval=C(n.approval+(2-tax)*2+(n.grain?0:-5)+(n.cash<0?-4:0)-fatigue+(n.approval<62?1:0),0,100);
  n.stab=C(n.stab+(n.approval<40?-3:n.approval>65?1:0)+(n.cash<0?-2:0),0,100);
@@ -139,7 +140,7 @@ function advance(){
  for(const n of sim.live()){
  if(n===me||!n.alive)continue;
  let foe=sim.live().find(b=>sim.war(n.i,b.i));
- if(!foe&&sim.r.chance(.008)){let t=sim.neigh(n.i).filter(i=>!sim.P(n.i,i).al);if(t.length)sendOrder(n,sim.n(sim.r.pick(t)),'war')}
+ if(!foe&&sim.r.chance(.008)){let t=sim.neigh(n.i).filter(i=>i>=0&&!sim.P(n.i,i).al);if(t.length)sendOrder(n,sim.n(sim.r.pick(t)),'war')}
  else if(foe&&sim.r.chance(.17)){let r=sim.r.pick(sim.own(foe.i));if(r)sendOrder(n,foe,'march',r.id,false,sim.r.i(0,2))}
  }
  if(S.mo===48&&S.N[9].alive){S.N[9].name='Haiti';S.N[9].gov='Independent state'}
@@ -188,4 +189,73 @@ function industryAI(n){
  if(!n.rail&&sim.year()>=1825&&n.steam&&n.research>=20){buy(n,10);return}
  let choices=advances.map((_,i)=>i).filter(i=>!missing(n,i));
  if(choices.length)develop(n,sim.r.pick(choices))
+}
+
+// Leave one peripheral province open where removing it preserves internal routes.
+function openFrontiers(){
+ S.claims=[];
+ for(const n of S.N){
+  const own=sim.own(n.i),cap=G.land[n.cap];
+  const distance=r=>Math.hypot(G.land[r.id].x-cap.x,G.land[r.id].y-cap.y);
+  if(own.length<5)continue;
+  for(const r of own.sort((a,b)=>distance(b)-distance(a))){
+   if(r.id===n.cap||!G.adj[r.id].some(e=>!e.sea&&S.R[e.r].owner===n.i))continue;
+   const reach=new Set([n.cap]);
+   for(const id of reach)for(const e of G.adj[id])if(e.r!==r.id&&S.R[e.r].owner===n.i)reach.add(e.r);
+   if(reach.size!==own.length-1)continue;
+   r.owner=r.ctrl=-1;r.pop=r.fac=r.inf=r.fort=0;
+   break;
+  }
+ }
+}
+function claimRoute(n,r){
+ const land=G.adj[r.id].some(e=>!e.sea&&S.R[e.r].owner===n.i);
+ if(!land&&(!n.fleet||!G.land[r.id].coast||!sim.own(n.i).some(x=>G.land[x.id].coast)))return null;
+ return {time:itinerary(n,r.id,true).time+1,cost:land?20:35,land};
+}
+function settle(n,r){
+ const route=claimRoute(n,r);
+ if(!route||r.owner!==-1||!n.alive||n.army<3||n.grain<5||n.cash<route.cost||S.claims.some(q=>q.i===n.i))return 'Expedition unavailable';
+ n.cash-=route.cost;n.grain-=5;n.army--;
+ S.claims.push({i:n.i,id:r.id,due:S.mo+route.time});
+ return 'Expedition dispatched to '+r.nm;
+}
+function frontierTurn(){
+ if(!S.claims)return;
+ for(const q of S.claims.filter(q=>q.due<=S.mo)){
+  const n=S.N[q.i],r=S.R[q.id];
+  if(!n.alive)continue;
+  n.army++;
+  if(r.owner!==-1){if(n===me)log(r.nm+' already claimed by '+S.N[r.owner].name+'. Expedition returned.');continue}
+  r.owner=r.ctrl=n.i;r.pop=.1;r.inf=1;r.fort=1;
+  log(n.name+' established an outpost in '+r.nm+'.');
+ }
+ S.claims=S.claims.filter(q=>q.due>S.mo);
+ if(S.mo%3===0)for(const n of sim.live()){
+  if(n===me||n.cash<45||n.grain<9||!sim.r.chance(.07))continue;
+  const targets=S.R.filter(r=>r.owner===-1&&claimRoute(n,r));
+  if(targets.length)settle(n,sim.r.pick(targets));
+ }
+}
+
+// Scenario coverage only. The political effects and AI timing are game rules.
+const slaveryLaws={
+ 0:'British Caribbean colonies',
+ 5:'Spanish Cuba',
+ 6:'Portuguese Brazil',
+ 8:'Danish West Indies',
+ 19:'Some US states, including Virginia and Georgia'
+};
+function abolish(n){
+ if(!slaveryLaws[n.i]||n.emancipated)return;
+ n.emancipated=sim.year();
+ n.stab=C(n.stab-4,0,100);
+ log(n.name+' abolished slavery. Former slaveholders oppose emancipation.');
+ return 'Emancipation enacted';
+}
+function abolitionTurn(n){
+ if(!slaveryLaws[n.i]||n.emancipated||S.mo%12)return;
+ if(n!==me&&sim.r.chance(.025+.025*Math.min(3,n.rights)))return abolish(n);
+ n.stab=Math.max(0,n.stab-1);
+ if(n===me)log('Enslaved people resist bondage. Abolitionists petition the government. Stability −1.');
 }

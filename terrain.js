@@ -25,14 +25,14 @@ function relief(g){
  let m=scene(g,(x,y,z)=>[x,y-z*1.08]);
  for(let c of G.land.slice().sort((a,b)=>a.y-b.y)){
  if(Math.abs(c.x-cx)>W/scale/2+180||Math.abs(c.y-cy)>H/scale+160)continue;
- let r=S.R[c.r],n=S.N[r.owner],capital=n.cap===c.r;
+ let r=S.R[c.r],n=S.N[r.owner],capital=n?.cap===c.r;
  if(scale>.38)for(let p of c.dec){
  let {x,y,s}=p;
  if(c.terr==='mount'||c.terr==='hills'){let h=c.terr==='mount'?28:13;m.peak(x,y,0,13*s,h*s,'#c8bc9e','#696e63','#898f7e');if(h>20)m.peak(x,y,h*s*.7,4*s,h*s*.32,'#fff8dc','#c6d2cf','#e1e0cb')}
  else if(c.terr==='forest'||p.v===2)m.tree(x,y,s);
  else if(r.res==='Grain'){for(let j=0;j<4;j++)m.line(j%2?'#b5944c':'#e5c271',1.8,[x-5,y+j*2,0],[x+4,y+j*2+2,0])}
  }
- if(scale<.42)continue;
+ if(!n||scale<.42)continue;
  let x=c.x,y=c.y;
  if(capital||r.fort||scale>.85){
  let count=capital?Math.min(12,4+n.mills):2;
