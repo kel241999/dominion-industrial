@@ -85,7 +85,7 @@ function render(){
  else if(view==='Research')html=researchPage();
  else if(view==='Industry'||view==='Military'){
  let army=view==='Military';
- html=head(view)+inventions()+(army?stats({Infantry:me.army,Cavalry:me.horse,Batteries:me.gun,Frigates:me.fleet}):stats({Coal:me.coal,Iron:me.iron,Grain:me.grain,Research:me.research}))+'<p>'+(army?'Recruit here, then select a foreign province on the map or in World to campaign. Iron available · '+me.iron:'Each mill burns one coal monthly. '+b.active+' of '+me.mills+' working. Food shortages reduce approval.')+'</p><div class="grid">'+projects.map(([k,t,c,d],j)=>army===(j>=4&&j<=7)?btn(t+' · '+me[k]+'<span>£'+c+' · '+d+'</span>','build('+j+')','',me.cash<c||k==='steam'&&!!me.steam||k==='rail'&&(!me.steam||sim.year()<1825)):'').join('')+'</div>'
+ html=head(view)+inventions()+(army?stats({Infantry:me.army,Cavalry:me.horse,Batteries:me.gun,Frigates:me.fleet}):stats({Coal:me.coal,Iron:me.iron,Grain:me.grain,Research:me.research}))+'<p>'+(army?'Recruit here, then select a foreign province on the map or in World to campaign. Iron available · '+me.iron:'Each mill burns one coal monthly. '+b.active+' of '+me.mills+' working. Food shortages reduce approval.')+'</p><div class="grid">'+projects.map(([k,t,c,d],j)=>j!==10&&army===(j>=4&&j<=7)?btn(t+' · '+me[k]+'<span>£'+c+' · '+d+'</span>','build('+j+')','',me.cash<c||k==='steam'&&!!me.steam):'').join('')+'</div>'
  }
  else if(view==='Routes')html=head('Trade routes')+routesPanel();
  else if(view==='World')html=head('World powers')+btn('Trade routes',"openView('Routes')",'gold')+frontierList()+dispatchList()+'<p>Choose a power to negotiate or campaign. Figures show provinces and infantry.</p>'+sim.live().sort((a,b)=>sim.own(b.i).length-sim.own(a.i).length).map(x=>'<div class="row">'+btn(x.name,'selected='+x.cap+';focusAt(selected);openView(\'Province\')')+'<b>'+(sim.war(me.i,x.i)?'War · ':x!==me&&sim.P(me.i,x.i).al?'Ally · ':'')+sim.own(x.i).length+' / '+x.army+'</b></div>').join('');
@@ -117,9 +117,12 @@ function inventions(){
  return '<div class="row">'+btn('Research & construction',"openView(\'Research\')",'gold')+'<small>'+me.research+' research</small></div>'
 }
 function researchPage(){
- return '<div class="row"><h2>Royal & civic works</h2>'+btn('Back',"openView(\'Industry\')")+'</div>'+stats({Research:me.research,Monthly:'+'+(1+me.school),Iron:me.iron,Treasury:'£'+me.cash})+'<p>Research a design, then pay to build it. Academies accelerate discovery. Dates are campaign unlocks.</p>'+advances.map(([k,t,y,pts,cost,iron,pre],i)=>{
- let reason=missing(me,i),ready=me.plans[k],label=me[k]?'In service':ready?'Build · £'+cost+' / '+iron+' iron':'Research · '+pts;
- return '<hr><div class="row"><h3>'+t+'</h3><small>'+y+'</small></div><p>'+advances[i][7]+'</p><div class="row">'+btn(label,'action(()=>develop(me,'+i+'))',reason?'':'gold',!!reason)+'<b>'+(me[k]?'✓':reason||(!ready?'Build £'+cost+' · '+iron+' iron':''))+'</b></div>'
+ return '<div class="row"><h2>Royal & civic works</h2>'+btn('Back',"openView(\'Industry\')")+'</div>'+stats({Research:me.research,Monthly:'+'+(1+me.school),Iron:me.iron,Treasury:'£'+me.cash})+'<p>Major projects</p>'+Object.keys(durations).map(k=>btn(advances.find(a=>a[0]===k)[1],"document.getElementById('work-"+k+"').scrollIntoView()")).join(' ')+'<p>Research a design, then pay to build it. Academies accelerate discovery. Dates are campaign unlocks.</p>'+advances.map(([k,t,y,pts,cost,iron,pre],i)=>{
+ let reason=missing(me,i),ready=me.plans[k],label=me[k]?'In service':me.works[k]?'Under construction':ready?'Build · £'+cost+' / '+iron+' iron':'Research · '+pts;
+ let site=k==='canal'&&!me[k]?(me.works[k]?S.routes[me.works[k].site]:canalSite(me)):null;
+ let detail=durations[k]?'<p>'+pts+' research · £'+cost+' · '+iron+' iron · '+durations[k]+' mo</p>':'';
+ if(site)detail+='<p>Site · '+routeName(site)+'</p>'+(me.works[k]?'':btn('Choose route',"openView('Routes')"));
+ return '<hr id="work-'+k+'"><div class="row"><h3>'+t+'</h3><small>'+y+'</small></div><p>'+advances[i][7]+'</p>'+detail+'<div class="row">'+btn(label,'action(()=>develop(me,'+i+'))',reason?'':'gold',!!reason)+'<b>'+(me[k]?'✓':reason||(!ready?'Build £'+cost+' · '+iron+' iron':''))+'</b></div>'
  }).join('')
 }
 function season(){
@@ -145,7 +148,7 @@ function tradeMap(g){
  for(const t of S.routes)if(t.known){
  const a=G.land[t.a],b=G.land[t.b],l=t.sea&&G.lanes.find(l=>l.a===t.a&&l.b===t.b);
  g.save();g.strokeStyle=t.owner===me.i?'#ffe395':t.sea?'#57edfa':'#fff';
- g.lineWidth=3/scale;if(!guarded(t))g.setLineDash([5/scale,4/scale]);
+ g.lineWidth=(t.canal?7:3)/scale;if(!guarded(t))g.setLineDash([5/scale,4/scale]);
  g.beginPath();g.moveTo(a.x,a.y);if(l)g.quadraticCurveTo(l.cx,l.cy,b.x,b.y);else g.lineTo(b.x,b.y);g.stroke();g.restore()
  }
 }
@@ -158,11 +161,13 @@ function routesPanel(){
  }
  if(!me.fleet)out+='<p>Sea surveys require a frigate.</p>';
  for(const v of S.voyages)out+='<p>'+ (v.k==='survey'?(S.routes[v.id].sea?'Sea':'Land')+' survey':routeName(S.routes[v.id])+' · '+v.k)+' · '+Math.max(0,v.due-S.mo)+' mo</p>';
- out+='<p>Access pays £4/mo for 12 months. Trust and larger offers help. Refused payments return. Attacks cost 4 grain and 35 relations.</p>';
+ out+='<p>Access pays £4/mo (£8 for canals) for 12 months. Trust and larger offers help. Refused payments return. Attacks cost 4 grain and 35 relations.</p>';
  for(const t of S.routes.filter(t=>t.known)){
  const n=S.N[t.owner],ours=n===me;
  out+='<hr><small>'+(t.sea?'Sea':'Land')+' · '+n.name+' · '+(guarded(t)?'Protected':'Exposed')+'</small><h3>'+routeName(t)+'</h3>'+btn('Locate','focusAt('+t.a+')');
- if(ours)out+=' £'+(t.sea?7:5)+'/mo '+btn(t.guard?'Recall escort':'Escort · £2/mo',order(t,'guard'));
+ if(t.canal||t.works)out+=t.canal?' Canal · +£24/mo ':' Canal under construction ';
+ if(ours&&!t.canal&&!t.works&&!me.canal&&!me.works.canal)out+=btn('Select canal site',"me.site="+t.id+";save();openView('Research');document.getElementById('work-canal').scrollIntoView()");
+ if(ours)out+=' £'+(t.sea?7:5+4*me.cars)+'/mo '+btn(t.guard?'Recall escort':'Escort · £2/mo',order(t,'guard'));
  else if(!S.voyages.some(v=>v.id===t.id)){
  if(t.until>S.mo)out+=' Permit · '+(t.until-S.mo)+' mo'+(sim.war(me.i,n.i)?' (suspended)':'');
  else if(!sim.war(me.i,n.i))for(const p of [20,35])out+=btn('Offer £'+p,order(t,'offer',p),'',me.cash<p);

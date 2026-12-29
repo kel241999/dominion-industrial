@@ -23,11 +23,17 @@ function itinerary(a,id,army=false){
  for(let i=1;i<path.length;i++){
  let p=G.land[path[i-1]],q=G.land[path[i]],sea=G.adj[p.r].find(e=>e.r===q.r)?.sea;
  water||=!!sea;
- let speed=sea?(a.paddle?25:13):a.rail?36:9+Math.min(6,a.roads);
+ let speed=sea?(a.paddle?25:13):a.cars?54:a.rail?36:9+Math.min(6,a.roads);
  if(!army&&a.wire&&!sea)speed=180;
  days+=D.dist(p.x,p.y,q.x,q.y)/speed*(army?1.6:1)*(q.terr==='mount'&&!sea?1.6:1)
  }
  return {path,time:Math.max(1,Math.ceil((days+(water?12:0)+(army?14:0))/30)),water}
+}
+function messageRoute(a,b){
+ const route=itinerary(a,b.cap);
+ if(a.phone&&b.phone)return {...route,time:0,channel:'Telephone'};
+ if(a.wire)return {...route,time:1,channel:'Telegraph'};
+ return {...route,channel:'Courier'}
 }
 function sendOrder(a,b,k,id=b.cap,manual=false,plan=0){
  let army=k==='march',cost=army?12:k==='gift'?15:0;
@@ -35,11 +41,20 @@ function sendOrder(a,b,k,id=b.cap,manual=false,plan=0){
  let sea=army&&!G.adj[id].some(e=>!e.sea&&S.R[e.r].owner===a.i);
  if(a.cash<cost&&cost||army&&(a.grain<4||a.army<3||sea&&!a.fleet))return 'Insufficient funds, grain or forces for this order.';
  if(army&&!sim.war(a.i,b.i))return 'No active war.';
- const route=itinerary(a,id,army);
+ const route=army||k==='gift'?itinerary(a,id,army):messageRoute(a,b);
+ if(route.time===0){
+ a.calls??={};
+ if(a.calls[b.i]===S.mo)return 'Direct line used. Call again next month.';
+ a.calls[b.i]=S.mo;
+ }
  a.cash-=cost;if(army)a.grain-=4;
  const d={a:a.i,b:b.i,k,id,manual,plan,...route,start:S.mo,due:S.mo+route.time};
  S.mail.push(d);
- let msg=kinds[k]+' to '+(army?S.R[id].nm:b.name)+' · arrives '+sim.date(d.due*30);
+ if(!route.time){
+ log(a.name+' calls '+b.name+' · '+kinds[k]);
+ deliver();return S.log[0]
+ }
+ let msg=(route.channel?route.channel+' · ':'')+kinds[k]+' to '+(army?S.R[id].nm:b.name)+' · arrives '+sim.date(d.due*30);
  if(a===me||b===me&&army)log(a.name+' · '+msg);
  return msg
 }
@@ -58,8 +73,8 @@ function deliver(){
  }
  if(k==='war'){if(!w&&!sim.deal(i,j,'nap'))war(a,b);else note('Declaration lapsed.');continue}
  if(k==='gift'){if(w){a.cash+=15;note('Envoy turned back.')}else{b.cash+=15;sim.op(j,i,25);note('Envoy received. Relations +25.')}continue}
- if(!d.reply){
- let route=itinerary(b,a.cap);
+ if(!d.reply&&messageRoute(b,a).time){
+ let route=messageRoute(b,a);d.channel=route.channel;
  d.reply=true;d.path=route.path;d.start=S.mo;d.due=S.mo+route.time;
  S.mail.push(d);note(kinds[k]+' received. Reply due '+sim.date(d.due*30));continue
  }
@@ -73,15 +88,15 @@ function deliver(){
  if(k==='alliance'&&sim.O(j,i)>=50){p.al=1;note('Alliance signed.');continue}
  note('Proposal declined.')
  }
- if(S.arrived&&(!sim.war(me.i,S.arrived.b)||S.R[S.arrived.id].owner!==S.arrived.b||me.army<3)){log('Expedition stood down.');delete S.arrived}
+ if(S.arrived&&S.arrived.route==null&&(!sim.war(me.i,S.arrived.b)||S.R[S.arrived.id].owner!==S.arrived.b||me.army<3)){log('Expedition stood down.');delete S.arrived}
 }
 function dispatchList(){
  let all=S.mail.filter(d=>d.a===me.i||d.b===me.i&&d.k==='march');
- return all.length?'<small>In transit</small>'+all.map(d=>'<p>'+kinds[d.k]+(d.reply?' reply':'')+' · '+S.N[d.a].name+' → '+(d.k==='march'?S.R[d.id].nm:S.N[d.b].name)+' · '+sim.date(d.due*30)+'</p>').join('')+'<hr>':''
+ return all.length?'<small>In transit</small>'+all.map(d=>'<p>'+(d.channel?d.channel+' · ':'')+kinds[d.k]+(d.reply?' reply':'')+' · '+S.N[d.a].name+' → '+(d.k==='march'?S.R[d.id].nm:S.N[d.b].name)+' · '+sim.date(d.due*30)+'</p>').join('')+'<hr>':''
 }
 function correspondence(n){
- let t=sim.bond(me.i,n.i),route=itinerary(me,n.cap),reply=itinerary(n,me.cap),w=sim.war(me.i,n.i);
- return '<hr><small>Sealed correspondence · Trust '+t+'</small><p>Delivery '+route.time+' mo · Reply +'+reply.time+' mo. Agreements take effect on return.</p><div class="grid">'+btn('Personal letter',"relation('rapport')")+(!w?btn(sim.deal(me.i,n.i,'nap')?'Truce active':'Truce · 20 trust',"relation('nap')",'',t<20||!!sim.deal(me.i,n.i,'nap'))+btn(sim.deal(me.i,n.i,'commerce')?'Accord active':'Customs · 15 trust',"relation('commerce')",'',t<15||!!sim.deal(me.i,n.i,'commerce')):'')+'</div>'
+ let t=sim.bond(me.i,n.i),route=messageRoute(me,n),reply=messageRoute(n,me),w=sim.war(me.i,n.i);
+ return '<hr><small>'+route.channel+' · Trust '+t+'</small><p>'+(route.time?'Delivery '+route.time+' mo · '+reply.channel+' reply +'+reply.time+' mo.':me.calls?.[n.i]===S.mo?'Line used · Available next month':'Direct line · Immediate response · One call per month')+' Envoys and armies travel separately.</p><div class="grid">'+btn(!route.time?'Private call':me.wire?'Send telegram':'Personal letter',"relation('rapport')")+(!w?btn(sim.deal(me.i,n.i,'nap')?'Truce active':'Truce · 20 trust',"relation('nap')",'',t<20||!!sim.deal(me.i,n.i,'nap'))+btn(sim.deal(me.i,n.i,'commerce')?'Accord active':'Customs · 15 trust',"relation('commerce')",'',t<15||!!sim.deal(me.i,n.i,'commerce')):'')+'</div>'
 }
 function drawDispatch(g){
  for(let d of S.mail){
@@ -97,7 +112,7 @@ function arrival(manual){
  if(d.route!=null){
  const t=S.routes[d.route],b=S.N[t.owner];
  if(manual){launchField(false,t.sea);return}
- const power=n=>n.army+(t.sea?n.fleet*2:n.gun*2);
+ const power=n=>(n.army+(t.sea?n.fleet*2:n.gun*2))*(t.sea?1:1+.35*n.mg);
  routeResult(power(me)*(.7+sim.r.f()*.6)>power(b)+(guarded(t)?6:0));
  delete S.arrived;save();openView('Routes');return
  }
@@ -126,8 +141,8 @@ function guarded(t){const n=S.N[t.owner];return t.guard&&(t.sea?n.fleet>0:n.army
 function tolls(n){
  let sum=0;
  for(const t of S.routes||[]){
- if(t.owner===n.i)sum+=(t.sea?7:5)-(guarded(t)?2:0);
- else if(n===me&&t.until>S.mo&&!sim.war(n.i,t.owner))sum+=4;
+ if(t.owner===n.i)sum+=(t.canal?24:0)+(t.sea?7:5+4*n.cars)-(guarded(t)?2:0);
+ else if(n===me&&t.until>S.mo&&!sim.war(n.i,t.owner))sum+=t.canal?8:4;
  }
  return sum;
 }

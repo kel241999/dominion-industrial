@@ -31,7 +31,7 @@ function fieldUI(){
  let a=strength(0),b=strength(1);
  cmd.innerHTML='<div class="top"><small>'+f.place+' · '+(f.sea?'Naval engagement':'Field battle')+'</small><div class="row"><strong style="color:#97d4ff">'+f.ours+' '+a+'%</strong><strong style="color:#ffac8f">'+f.theirs+' '+b+'%</strong></div><div class="bars"><div><i style="background:#75c9ff;width:'+a+'%"></i></div><div><i style="background:#e87c5c;width:'+b+'%"></i></div></div></div><div class="bottom"><div class="row">'+['Left','Center','Right'].map((n,i)=>btn(n,'sector('+i+')',i===f.lane?'active':'',!wing(i))).join('')+'</div><p>'+f.info+'</p><div class="row">'+btn(f.paused?(f.t?'Resume':'Start'):'Pause','pauseField()','gold')+btn(f.stance==='Advance'?'Hold line':'Advance','stance()')+btn(f.sea?'Broadside':f.kit[0].shell?'Howitzer':'Cannon','special(0)','',!!f.cd||!f.gun||f.paused)+btn(f.sea?'Close in':'Charge','special(1)','',!!f.cd||(!f.sea&&!f.horse)||f.paused)+'</div><div class="row"><small id="clock"></small>'+((f.drill&&!f.t)?btn(f.sea?'Land drill':'Naval drill','practice('+!f.sea+')'):'')+btn(f.drill?'Exit drill':f.t?'Retreat':'Cancel','withdraw()')+'</div></div>';clock()
 }
-function clock(){let f=field;if($('clock'))$('clock').textContent=Math.ceil(90-f.t)+'s · '+f.stance+(f.cd?' · reload '+Math.ceil(f.cd)+'s':'')}
+function clock(){let f=field;if($('clock'))$('clock').textContent=Math.ceil(90-f.t)+'s · '+f.stance+(f.kit[0].phone?' · Telephone':f.kit[0].wire?' · Telegraph':'')+(f.cd?' · reload '+Math.ceil(f.cd)+'s':'')}
 function pauseField(){field.paused=!field.paused;field.info=field.paused?'Orders paused.':'Gold marks your sector. ◆ means a squad has cover.';fieldUI()}
 function sector(i){field.lane=i;fieldUI();paintField()}
 function stance(){let f=field;f.stance=f.stance==='Advance'?'Hold':'Advance';f.info=f.stance==='Hold'?'Holding ground reduces incoming fire.':'Your line advances into firing range.';fieldUI()}
@@ -49,7 +49,7 @@ function special(k){
  let f=field,u=wing(f.lane);if(f.paused||f.cd||!u)return;
  let v=target(u);if(!v)return;
  if(k&&(f.sea?Math.abs(u.y-v.y):distance(u,v))>38){f.info='Move closer before committing a charge.';fieldUI();return}
- f.cd=(k?8:11)-(f.kit[0].wire?2:0)-(f.kit[0].rapid?2:0);strike(u,v,k?23+Math.min(14,f.horse*3):19+Math.min(18,f.gun*4)+(f.kit[0].shell?9:0),true);
+ f.cd=(k?8:11)-(f.kit[0].phone?3:f.kit[0].wire?2:0)-(f.kit[0].rapid?2:0);strike(u,v,k?23+Math.min(14,f.horse*3):19+Math.min(18,f.gun*4)+(f.kit[0].shell?9:0),true);
  if(k)u.y=Math.max(v.y+7,u.y-10);
  f.info=k?'Close assault committed.':'Heavy fire on the selected sector.';fieldUI()
 }

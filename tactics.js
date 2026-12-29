@@ -10,7 +10,7 @@ function crossroads(f){
  for(let x of [-23,-9,10,24])f.sites.push({x,y:x<0?44:56,wood:false,hp:100})
 }
 function setupTeams(f,a,b){
- f.kit=[a,b].map(n=>({guns:n.gun,rifle:!!n.rifles,shell:!!n.shell,rapid:!!n.rapid,aid:!!n.aid,wire:!!n.wire,iron:!!n.armor,boat:!!n.paddle,horse:n.horse}));
+ f.kit=[a,b].map(n=>({guns:n.gun,rifle:!!n.rifles,shell:!!n.shell,mg:!!n.mg,rapid:!!n.rapid,aid:!!n.aid,phone:!!n.phone,wire:!!n.wire,iron:!!n.armor,boat:!!n.paddle,horse:n.horse}));
  if(f.sea)return;
  crossroads(f);
  for(let u of f.units){u.x=(u.lane-1)*28;u.size=12;u.sup=0;u.base=u.max;u.launch=2+u.lane*.8+u.side*.4}
@@ -64,14 +64,14 @@ function squadStep(f,dt){
  }
  let dist=distance(u,v);
  if(dist<(kit.rifle?40:31)&&u.fire<=0){
- u.fire=(kit.rapid?1.5:kit.rifle?2:2.5)+u.lane*.14;
+ u.fire=(kit.mg&&!u.team?.72:kit.rapid?1.5:kit.rifle?2:2.5)+u.lane*.14;
  strike(u,v,(3.8+u.hp/u.max*3)*u.power*u.size/12*(focus?1.22:1)*(u.sup>20?.65:1)*(coverAt(v)?.7:1)*(u.side&&f.stance==='Hold'?.82:1))
  }
  }
  if(f.t>=(f.enemyGun??9)&&f.kit[1].guns){
  let gun=f.units.find(u=>u.side&&u.hp&&!u.team),v=f.units.filter(u=>!u.side&&u.hp).sort((a,b)=>b.hp-a.hp)[0];
  if(gun&&v)strike(gun,v,10+Math.min(9,f.kit[1].guns*2)+(f.kit[1].shell?7:0),true);
- f.enemyGun=f.t+(f.kit[1].rapid?12:17)
+ f.enemyGun=f.t+(f.kit[1].rapid?12:17)-(f.kit[1].phone?3:f.kit[1].wire?2:0)
  }
 }
 function countryScene(m,f){
