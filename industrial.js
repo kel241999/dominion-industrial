@@ -1,0 +1,104 @@
+// Historical scenario on a procedural atlas. All balances are gameplay values.
+const powers=[
+['Great Britain','London','Parliamentary monarchy','Textile mills and a strong fleet',4,9,7],
+['French Republic','Paris','Consulate','Veteran army at war on two fronts',3,16,3],
+['Habsburg Monarchy','Vienna','Monarchy','Large army facing France',2,14,2],
+['Prussia','Berlin','Monarchy','Strong officer corps',2,15,1],
+['Russian Empire','St Petersburg','Autocracy','Deep infantry reserves',2,17,3],
+['Spain','Madrid','Monarchy','French alliance and Atlantic fleet',2,10,5],
+['Portugal','Lisbon','Monarchy','Merchant shipping',2,8,6],
+['Sweden','Stockholm','Monarchy','Ironworking and Baltic trade',3,10,4],
+['Denmark–Norway','Copenhagen','Monarchy','Merchant fleet',2,8,6],
+['Saint-Domingue','Cap-Français','Revolutionary colony','Defend emancipation and seek independence',1,13,2],
+['Ottoman Empire','Constantinople','Sultanate','Large land and sea forces',2,14,5],
+['Qajar Persia','Tehran','Monarchy','Mounted forces and caravan trade',2,12,1],
+['Maratha Confederacy','Pune','Confederacy','Strong cavalry and regional lords',2,14,2],
+['Qing Empire','Beijing','Imperial monarchy','Large workshops and armies',3,16,4],
+['Tokugawa Japan','Edo','Shogunate','Established craft industries',3,11,3],
+['Joseon','Hanseong','Monarchy','Agrarian kingdom',2,11,3],
+['Siam','Bangkok','Monarchy','River commerce',2,11,4],
+['Asante','Kumasi','Kingdom','Gold trade and a strong army',2,14,1],
+['Morocco','Fez','Sultanate','Caravan and coastal trade',2,11,4],
+['United States','Philadelphia','Federal republic','Growing ports and inland settlement',2,9,4]];
+const key='dominion.industrial.1800.v1', C=D.clamp;
+let sim,S,G,me,selected,view='',running=null;
+function bind(s){sim=s;S=s.S;G=s.G;me=s.me;selected=me.cap}
+function newWorld(i,seed='Iron Dawn'){
+ const s=D.newGame({seed,shape:10,me:-1}),a=s.S;
+ a.me={n:i};a.tax=2;a.mo=0;a.events=[];a.log=[];a.trades=[];a.goal=false;
+ for(const n of a.N){
+ let [name,city,gov,brief,mills,army,fleet]=powers[n.i];
+ Object.assign(n,{name,city,gov,brief,mills,army,fleet,cash:125,coal:15,iron:12,grain:24,stab:70,approval:63,mines:2,farms:3,roads:1,gun:1,horse:1,steam:0,rail:0,rights:0,school:0,research:0});
+ for(const r of s.own(n.i)){r.nm=r.id===n.cap?city:city+' · '+(r.id+1);r.res=r.farm>1?'Grain':r.mine>.42?'Coal':'Iron';r.fort=r.id===n.cap?2:0}
+ }
+ for(let [x,y] of [[0,1],[1,2]])a.wars.push({A:[x],B:[y],since:0});
+ for(let [x,y] of [[0,2],[1,5]])s.P(x,y).al=1;
+ bind(s);log('The Second Coalition fights France. Select a province or open the cabinet to issue orders.');
+}
+function log(t){S.log.unshift(sim.date()+' • '+t);S.log.length=Math.min(60,S.log.length)}
+function save(){try{localStorage.setItem(key,JSON.stringify(sim.save()));return true}catch{say('Storage unavailable. Export your campaign in Menu.');return false}}
+function resume(a){if(!a||a.y0!==1800||!a.log||a.N.length!==20)throw Error('Wrong campaign');bind(new D.Sim(a))}
+const projects=[
+ ['mills','Textile mill',45,'+5 revenue when supplied'],['mines','Mine & foundry',35,'+2 coal and +1 iron / month'],['farms','Grain estate',30,'+3 grain / month'],['roads','Turnpike',40,'+3 monthly tolls'],['army','Line infantry',22,'+3 regiments · 2 iron'],['horse','Cavalry',35,'+1 mounted brigade'],['gun','Artillery',40,'+1 battery · 4 iron'],['fleet','Frigate',38,'+1 ship · 3 iron'],['school','Academy',50,'+1 research / month'],['steam','Steam power',70,'+3 per working mill · 12 research'],['rail','Railway',90,'+10 revenue · 1825 · 20 research'],['rights','Factory inspection',28,'+8 approval · +5 stability']];
+function buy(n,j){
+ let [k,,cost]=projects[j],iron=({gun:4,army:2,fleet:3})[k]||0,points=({steam:12,rail:20})[k]||0;
+ if(n.cash<cost||n.iron<iron||n.research<points||k==='rail'&&sim.year()<1825||k==='steam'&&n.steam)return false;
+ n.cash-=cost;n.iron-=iron;n.research-=points;n[k]+=k==='army'?3:1;
+ if(k==='rights'){n.approval=Math.min(100,n.approval+8);n.stab=Math.min(100,n.stab+5)}
+ return true
+}
+function budget(n){
+ let tax=n===me?S.tax:2,land=sim.own(n.i).length,active=Math.min(n.mills,n.coal);
+ let income=land*tax+active*(5+3*n.steam)+3*n.roads+10*n.rail+S.trades.filter(t=>t.includes(n.i)).length*5;
+ let expense=Math.ceil(n.army*.6+n.fleet+n.gun+n.horse+n.school+n.rights+sim.warsOf(n.i).length*4);
+ return {income,expense,net:income-expense,active}
+}
+function war(a,b){sim.P(a.i,b.i).al=0;S.trades=S.trades.filter(t=>!(t.includes(a.i)&&t.includes(b.i)));S.wars.push({A:[a.i],B:[b.i],since:S.mo});sim.op(a.i,b.i,-90);sim.op(b.i,a.i,-90);log(a.name+' declares war on '+b.name+'.')}
+function peace(a,b){let w=sim.war(a.i,b.i);S.wars=S.wars.filter(x=>x!==w);log(a.name+' and '+b.name+' sign peace.')}
+function attack(a,r,plan){
+ let b=sim.n(r.owner),sea=!G.adj[r.id].some(e=>!e.sea&&S.R[e.r].owner===a.i);
+ if(a.army<3||a.cash<12||a.grain<4||sea&&!a.fleet)return false;
+ a.cash-=12;a.grain-=4;
+ let bonus=plan===0?a.army*.25:plan===1?a.gun*3+r.fort:a.horse*3;
+ const support=n=>sim.allies(n.i).reduce((v,i)=>v+(sim.n(i).alive?2:0),0);
+ let power=(a.army+a.gun*2+a.horse+bonus+support(a)+(sea?a.fleet*2:0))*sim.r.r(.76,1.3);
+ let defense=(b.army+b.gun*2+b.horse+support(b)+r.fort*3+(sea?b.fleet*2+4:0))*sim.r.r(.76,1.3);
+ let won=power>=defense,loss=Math.min(a.army,won?1:3),other=Math.min(b.army,won?3:1);a.army-=loss;b.army-=other;
+ if(won){r.owner=r.ctrl=a.i;r.fort=0;a.stab-=2;b.stab-=4;
+ if(b.cap===r.id){let next=sim.own(b.i)[0];if(next)b.cap=next.id;else{b.alive=false;S.wars=S.wars.filter(w=>!w.A.includes(b.i)&&!w.B.includes(b.i));S.trades=S.trades.filter(t=>!t.includes(b.i));for(let n of sim.live())sim.P(n.i,b.i).al=0;log(b.name+' has fallen.')}}}
+ let result=a.name+(won?' captured ':' failed to take ')+r.nm+' from '+b.name+'. Regiments lost '+loss+' / '+other+'.';log(result);return result
+}
+const events={
+ 2:['Bread prices rise','A poor harvest has brought crowds to the markets.','Release 8 grain','Keep reserves'],
+ 12:['The mill petition','Workers ask for shorter shifts and safer machinery.','Fund inspections · £20','Protect output'],
+ 36:['Louisiana, 1803','France sells its claim to the United States. Indigenous nations still govern their lands. How will your envoys respond?','Fund treaty talks · £20','Stay neutral'],
+ 48:['Haitian independence','Formerly enslaved revolutionaries declare independence. Merchants debate whether to recognize Haiti.','Recognize Haiti · £15','Delay recognition'],
+ 72:['The Continental System','French restrictions on British commerce divide trading houses.','Support neutral shipping · £20','Stay neutral'],
+ 87:['The slave trade','Britain has outlawed its transatlantic slave trade. Slavery itself continues. Abolitionists call for enforcement.','Back enforcement · £20','Decline funding'],
+ 300:['The age of rail','Steam railways are now available to states with enough research.','Sponsor engineers · £20','Wait']};
+function advance(){
+ if(!me.alive||S.events.length||S.over)return;
+ S.day+=30;S.mo++;
+ for(const n of sim.live()){
+ let b=budget(n),regions=sim.own(n.i),count=k=>regions.filter(r=>r.res===k).length;
+ n.cash+=b.net;n.coal=C(n.coal+n.mines*2+count('Coal')-b.active,0,120);n.iron=C(n.iron+n.mines+count('Iron'),0,120);
+ n.grain=C(n.grain+n.farms*3+count('Grain')-Math.ceil(n.army/4)-Math.ceil(regions.length*.6),0,120);
+ n.research+=1+n.school;
+ let fatigue=sim.atWar(n.i)?1:0,tax=n===me?S.tax:2;
+ n.approval=C(n.approval+(2-tax)*2+(n.grain?0:-5)+(n.cash<0?-4:0)-fatigue+(n.approval<62?1:0),0,100);
+ n.stab=C(n.stab+(n.approval<40?-3:n.approval>65?1:0)+(n.cash<0?-2:0),0,100);
+ if(n!==me&&n.cash>55){buy(n,sim.r.pick(fatigue?[4,4,6,2,7]:[0,1,2,3,4,8,9,11]));}
+ }
+ for(const n of sim.live()){
+ if(n===me||!n.alive)continue;
+ let foe=sim.live().find(b=>sim.war(n.i,b.i));
+ if(!foe&&sim.r.chance(.008)){let t=sim.neigh(n.i).filter(i=>!sim.P(n.i,i).al);if(t.length)war(n,sim.n(sim.r.pick(t)))}
+ else if(foe&&sim.r.chance(.17)){let r=sim.r.pick(sim.own(foe.i));if(r)attack(n,r,sim.r.i(0,2))}
+ }
+ if(S.mo===48&&S.N[9].alive){S.N[9].name='Haiti';S.N[9].gov='Independent state'}
+ if(S.mo===11&&S.N[19].alive){S.N[19].city='Washington';S.R[S.N[19].cap].nm='Washington'}
+ if(events[S.mo])S.events.push(events[S.mo]);
+ else if(S.mo%9===0)S.events.push(sim.r.pick([events[2],events[12]]));
+ if(!me.alive||me.stab<=0||me.cash< -150)S.over='Your government has fallen.';
+ if(!S.goal&&budget(me).active>=8&&me.steam&&me.stab>=60&&me.cash>=250){S.goal=true;log('Industrial power achieved. Your campaign continues.')}
+}
