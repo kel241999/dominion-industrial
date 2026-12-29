@@ -64,7 +64,7 @@ function nameRegions(){
   });
  }
 }
-function bind(s){s.S.mail??=[];s.S.N.forEach(modernize);sim=s;S=s.S;G=s.G;me=s.me;selected=me.cap;nameRegions();initRoutes();civicInit();initCourts()}
+function bind(s){s.S.mail??=[];s.S.N.forEach(modernize);sim=s;S=s.S;G=s.G;me=s.me;selected=me.cap;nameRegions();initRoutes();civicInit();initCourts();influenceInit()}
 function newWorld(i,seed='Iron Dawn'){
  const s=D.newGame({seed,shape:10,me:-1}),a=s.S;
  a.me={n:i};a.tax=2;a.mo=0;a.events=[];a.log=[];a.trades=[];a.goal=false;
@@ -90,12 +90,12 @@ function buy(n,j){
  if(k==='rights'){n.approval=Math.min(100,n.approval+8);n.stab=Math.min(100,n.stab+5)}
  return true
 }
-function budget(n){
+function budget(n,billing=false){
  let tax=n===me?S.tax:2,land=sim.own(n.i).length,active=Math.min(n.mills,n.coal);
  let income=-(n===me?(S.civic?.war?.ids.length||0)*(tax+4):0)+tolls(n)+land*tax+active*(5+3*n.steam+2*n.loom+6*n.power)+3*n.roads+18*n.rail+12*n.cars+S.trades.filter(t=>t.includes(n.i)).length*(5+3*n.wire);
  if(S.ties)for(let t of Object.values(S.ties))if((t.a===n.i||t.b===n.i)&&t.deals.commerce>S.day&&!sim.war(t.a,t.b)&&S.N[t.a].alive&&S.N[t.b].alive)income+=4;
  if(n===me&&S.culture?.show){const s=S.culture.show;income+=attendance(s.i,s.publicity).income}
- let expense=Math.ceil(n.army*.6+n.fleet+n.gun+n.horse+n.school+n.rights+sim.warsOf(n.i).length*4);
+ let expense=(n===me?patronageCost(billing):0)+Math.ceil(n.army*.6+n.fleet+n.gun+n.horse+n.school+n.rights+sim.warsOf(n.i).length*4);
  return {income,expense,net:income-expense,active}
 }
 function war(a,b){sim.P(a.i,b.i).al=0;S.trades=S.trades.filter(t=>!(t.includes(a.i)&&t.includes(b.i)));S.wars.push({A:[a.i],B:[b.i],since:S.mo});sim.op(a.i,b.i,-90);sim.op(b.i,a.i,-90);log(a.name+' declares war on '+b.name+'.')}
@@ -128,7 +128,7 @@ function advance(){
  S.day+=30;S.mo++;deliver();frontierTurn();routesTurn();
  for(const n of sim.live()){
  officeTurn(n);finishWorks(n);
- let b=budget(n),regions=sim.own(n.i),count=k=>regions.filter(r=>r.res===k).length;
+ let b=budget(n,true),regions=sim.own(n.i),count=k=>regions.filter(r=>r.res===k).length;
  n.cash+=b.net;if(n===me)cultureTurn();n.coal=C(n.coal+n.mines*2+count('Coal')-b.active,0,120);n.iron=C(n.iron+n.mines*(1+n.steel)+count('Iron'),0,120);
  n.grain=C(n.grain+n.farms*(3+2*n.thresher)+count('Grain')-Math.ceil(n.army/4)-Math.ceil(regions.length*.6),0,120);
  n.research+=1+n.school;
@@ -150,7 +150,7 @@ function advance(){
  if(S.mo===11&&S.N[19].alive){S.N[19].city='Washington'}
  if(events[S.mo])S.events.push(events[S.mo]);
  else if(S.mo%9===0)S.events.push(sim.r.pick([events[2],events[12]]));
- civicTurn();
+ civicTurn();politicalTurn();
  if(!me.alive||me.stab<=0||me.cash< -150)S.over='Your government has fallen.';
  if(!S.goal&&budget(me).active>=8&&me.steam&&me.stab>=60&&me.cash>=250){S.goal=true;log('Industrial power achieved. Your campaign continues.')}
 }
@@ -302,6 +302,7 @@ const assemblies={
 };
 const offices={jurist:['Constitutional jurist',90],delegate:['Provincial delegate',60],judge:['Chief judge',100],minister:['Finance minister',75],advocate:['Civil rights advocate',65]};
 const bills={
+ disclosure:['Public accounts act',100,165,6,'minister','judge','Disclose political funding, cut lobbying power by roughly two thirds and prohibit new patronage deals. Existing contracts run to term.'],
  charter:['Written constitution',210,360,12,'jurist','delegate','Ratify a charter with a choice of executive powers.'],
  jury:['Trial by jury',90,130,6,'jurist','judge','Reduces legal grievances each month.'],
  equality:['Equal civil rights',120,180,8,'advocate','judge','Equal standing in civil courts. Reduces racial grievances over time.'],
@@ -324,7 +325,7 @@ function votes(){
  return chambers().slice(1).map((name,i)=>{
  const reform=['equality','charter','pressLaw'].includes(c.draft?.k);
  const base=i%2?me.stab:me.approval;
- const support=C(Math.round(28+base*.5+(me.office.shift[i]||0)+c.lobby-(i%2&&reform?12:0)-(i%2===0&&S.tax===3?12:0)-(c.draft?.k==='sedition'&&i%2===0?12:0)),0,100);
+ const support=C(Math.round(28+base*.5+influence(c.draft?.k)+(me.office.shift[i]||0)+c.lobby-(i%2&&reform?12:0)-(i%2===0&&S.tax===3?12:0)-(c.draft?.k==='sedition'&&i%2===0?12:0)),0,100);
  return {name,support}
  });
 }
@@ -446,7 +447,7 @@ function initCourts(){
 }
 function sessionLength(n){return n.i===19?24:n.i===0?84:12}
 function incumbentScore(n){
- return Math.round(.7*n.approval+.3*n.stab)+(n.office.campaign||0)-(n===me?Math.floor(tension()/8):0)-Math.max(0,n.office.mandate-2)*8
+ return (n===me?influence():0)+Math.round(.7*n.approval+.3*n.stab)+(n.office.campaign||0)-(n===me?Math.floor(tension()/8):0)-Math.max(0,n.office.mandate-2)*8
 }
 function rotateOffice(n,legacy=false){
  const o=n.office,old=n.leader.nm,i=n.i;
@@ -460,7 +461,7 @@ function rotateOffice(n,legacy=false){
  o.due+=o.term;
  if(i===19){
  const pool=['Thomas Jefferson','James Madison','James Monroe','John Quincy Adams','Andrew Jackson','Martin Van Buren'];
- if(!stays)o.vice=o.round===1?'Aaron Burr':nominee(o.round,1);
+ if(!stays||!o.vice)o.vice=o.round===1?'Aaron Burr':nominee(o.round,1);
  o.heir=pool.slice(o.round).find(x=>x!==n.leader.nm)||nominee(o.round,0)
  }else o.heir=nominee(o.round,2);
  o.retire=false;o.campaign=0;
@@ -564,4 +565,75 @@ function photograph(){
 function surveyed(id){
  const p=S.culture?.survey;
  return p&&p.id===id&&p.until>S.mo
+}
+
+// Fictional households. Private fortunes are measured in millions, public budgets in game pounds.
+const houses=[
+ ['Vale','Textiles','Favors low taxes and opposes sedition.'],
+ ['Mercer','Shipping','Wants peace and commercial treaties.'],
+ ['Bell','Newspapers','Supports civil rights and a free press.']
+];
+function influenceInit(){
+ S.influence??={guard:false,houses:houses.map((_,i)=>({wealth:[2.5,1.8,1.3][i],until:0,cool:0}))}
+}
+function patronPosition(i){
+ const c=S.civic,l=c.laws;
+ if(i===0)return S.tax===3||l.sedition?-1:S.tax===1||l.tax?1:0;
+ if(i===1)return sim.atWar(me.i)?-1:S.trades.some(x=>x.includes(me.i))?1:0;
+ return l.sedition?-1:l.pressLaw||l.equality?1:0
+}
+function leverage(i,bill){
+ const h=S.influence.houses[i],active=h.until>S.mo;
+ let side=active?1:patronPosition(i);
+ if(bill){
+ const pref=[{tax:1,sedition:-1,repeal:1},{jury:1,tax:1},{pressLaw:1,equality:1,sedition:-1,repeal:1}][i][bill];
+ if(pref)side=pref;
+ if(bill==='disclosure')side=-1;
+ }
+ const weight=Math.min(9,Math.floor(h.wealth*2)+1);
+ return side*Math.ceil(weight/(S.civic.laws.disclosure?3:1))
+}
+function influence(bill){return houses.reduce((sum,_,i)=>sum+leverage(i,bill),0)}
+function patronageCost(billing=false){return S.influence.houses.filter(h=>h.until>S.mo-(billing?1:0)).length*5+(S.influence.guard?4:0)}
+function acceptPatron(i){
+ const h=S.influence.houses[i];
+ if(S.civic.laws.disclosure||h.cool>S.mo||h.wealth<1.2)return;
+ h.wealth-=.15;h.until=S.mo+18;h.cool=S.mo+36;
+ me.cash+=150;S.civic.legal=C(S.civic.legal+10,0,100);
+ log('House '+houses[i][0]+' finances the treasury. Public contracts awarded for 18 months.')
+}
+function threat(n){
+ const domestic=n===me;
+ const stress=(domestic?tension()/100:0)+Math.max(0,50-n.stab)/50;
+ return (.001+.012*stress+(domestic&&S.civic.war?.04:0))*(domestic&&S.influence.guard?.25:1)
+}
+function successionCrisis(n){
+ const o=n.office,old=n.leader.nm;
+ if(o.term){
+ const next=n.i===19?o.vice:o.consuls[0].nm;
+ n.leader.nm=next||o.heir;
+ if(n.i===19)o.vice='';
+ else o.consuls[0].nm=nominee(o.round+5,2);
+ if(o.heir===n.leader.nm)o.heir=n.i===19?nominee(o.round+2,0):nominee(o.round+7,2);
+ o.campaign=0;o.retire=false;o.mandate=1;
+ for(const [key,t] of Object.entries(S.ties||{}))if(t.a===n.i||t.b===n.i)delete S.ties[key];
+ }else rotateOffice(n);
+ n.stab=Math.max(0,n.stab-12);o.safeUntil=S.mo+24;
+ const news=n.name+' · '+old+' was assassinated. '+n.leader.nm+' takes office. Stability −12.';
+ log(news);
+ if(n===me){S.influence.news=news;S.influence.alert=S.mo}
+}
+function politicalTurn(){
+ if(S.mo%3)return;
+ const I=S.influence;
+ I.houses.forEach((h,i)=>{
+ const growth=[Math.min(10,me.mills),Math.min(10,me.fleet),me.press?5:1][i];
+ h.wealth=C(h.wealth+.006*growth+.04*patronPosition(i)+(h.until>S.mo?.08:0),1,12)
+ });
+ const rng=new D.Rng(S.seed+' courts '+S.mo);
+ for(const n of sim.live()){
+ if(S.mo<(n.office.safeUntil||0)||!rng.chance(threat(n)))continue;
+ if(n===me&&S.arrived)continue;
+ successionCrisis(n)
+ }
 }

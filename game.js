@@ -63,7 +63,7 @@ function loadGame(){resume(JSON.parse(localStorage.getItem(key)));play();if(S.fi
 function play(){active=true;start.hidden=true;hud.hidden=nav.parentElement.hidden=document.querySelector('.tools').hidden=false;home()}
 function stop(){clearInterval(running);running=null}
 function toggle(){if(running)stop();else if(!S.arrived&&!S.events.length&&!S.over){view='';running=setInterval(tick,1700)}render()}
-function tick(){let l=S.log[0],risk=tension(),warBefore=S.civic.war;advance();if(!warBefore&&S.civic.war||risk<70&&tension()>=70||S.civic.draft?.due===S.mo){stop();view='Laws'}if(S.events.length||S.over||S.arrived)stop();if(l!==S.log[0])say(S.log[0]);save();render()}
+function tick(){let l=S.log[0],risk=tension(),warBefore=S.civic.war;advance();if(!warBefore&&S.civic.war||risk<70&&tension()>=70||S.civic.draft?.due===S.mo){stop();view='Laws'}if(S.influence.alert===S.mo){stop();view='Influence'}if(S.events.length||S.over||S.arrived)stop();if(l!==S.log[0])say(S.log[0]);save();render()}
 function openView(v){stop();view=v;render();panel.scrollTop=0}
 function action(f){let t=f();save();render();if(t)say(t)}
 function build(j){action(()=>buy(me,j)?projects[j][1]+' commissioned.':'Check treasury, iron, research and date requirements.')}
@@ -82,7 +82,8 @@ function render(){
  else if(S.arrived)html='<small>Expedition arrived</small><h2>'+(S.arrived.route!=null?routeName(S.routes[S.arrived.route]):S.R[S.arrived.id].nm)+'</h2><p>Campaign paused. Supplies were paid on departure.</p>'+btn('Command in 3D','arrival(true)','gold')+' '+btn('Auto-resolve','arrival(false)')+' '+btn('Stand down','delete S.arrived;save();render()');
  else if(e)html='<small>Decision required</small><h2>'+e[0]+'</h2><p>'+e[1]+'</p><div class="grid">'+btn(e[2]+'<span>+7 approval · +4 stability</span>','decide(true)','gold',e[0]==='Bread prices rise'?me.grain<8:me.cash<(e[2].includes('15')?15:20))+btn(e[3]+'<span>−3 approval</span>','decide(false)')+'</div>';
  else if(view==='Laws')html=head('Constitution & laws')+civicPanel();
- else if(view==='Cabinet')html=head(me.name)+btn('Tourism & performances',"openView('Culture')")+officePanel(me)+btn((S.civic.war?'Civil war':'Constitution & laws')+' · Unrest '+tension()+'/100',"openView('Laws')",'gold')+lawPanel(me)+'<p>'+me.gov+' · '+me.city+' · '+sim.own(me.i).length+' provinces</p><small>'+(S.goal?'Industrial power achieved':'Campaign objective')+'</small><p>Operate 8 mills, adopt steam power and hold £250 with at least 60% stability. Build an economy or expand by conquest.</p>'+stats({Revenue:'£'+b.income,Expenses:'£'+b.expense,Grain:me.grain,Wars:sim.warsOf(me.i).length+(S.civic.war?1:0)})+'<hr><small>Land tax per province</small><div class="row">'+[1,2,3].map(i=>btn(['Low £1','Normal £2','High £3'][i-1],'S.tax='+i+';save();render()',S.tax===i?'gold':'',i===3&&!!S.civic.laws.tax)).join('')+'</div><p>High taxes lower approval. Low taxes rebuild it. At zero stability or below −£150, your government falls.</p>'+btn('Research',"openView('Research')")+' '+btn('Open industry',"openView('Industry')",'gold');
+ else if(view==='Influence')html=head('Power & influence')+influencePanel();
+ else if(view==='Cabinet')html=head(me.name)+btn('Millionaires & security',"openView('Influence')")+btn('Tourism & performances',"openView('Culture')")+officePanel(me)+btn((S.civic.war?'Civil war':'Constitution & laws')+' · Unrest '+tension()+'/100',"openView('Laws')",'gold')+lawPanel(me)+'<p>'+me.gov+' · '+me.city+' · '+sim.own(me.i).length+' provinces</p><small>'+(S.goal?'Industrial power achieved':'Campaign objective')+'</small><p>Operate 8 mills, adopt steam power and hold £250 with at least 60% stability. Build an economy or expand by conquest.</p>'+stats({Revenue:'£'+b.income,Expenses:'£'+b.expense,Grain:me.grain,Wars:sim.warsOf(me.i).length+(S.civic.war?1:0)})+'<hr><small>Land tax per province</small><div class="row">'+[1,2,3].map(i=>btn(['Low £1','Normal £2','High £3'][i-1],'S.tax='+i+';save();render()',S.tax===i?'gold':'',i===3&&!!S.civic.laws.tax)).join('')+'</div><p>High taxes lower approval. Low taxes rebuild it. At zero stability or below −£150, your government falls.</p>'+btn('Research',"openView('Research')")+' '+btn('Open industry',"openView('Industry')",'gold');
  else if(view==='Culture')html=head('Tourism & performances')+culturePanel();
  else if(view==='Research')html=researchPage();
  else if(view==='Industry'||view==='Military'){
@@ -130,7 +131,7 @@ function researchPage(){
  }).join('')
 }
 function season(){
- stop();for(let i=0;i<3&&!S.arrived&&!S.events.length&&!S.over;i++)advance();save();render()
+ stop();for(let i=0;i<3&&!S.arrived&&!S.events.length&&!S.over;i++){advance();if(S.influence.alert===S.mo){view='Influence';break}}save();render()
 }
 function frontierList(){
  const free=S.R.filter(r=>r.owner===-1),q=S.claims?.find(x=>x.i===me.i);
@@ -190,7 +191,7 @@ function civicPanel(){
  '<p>One battle per month · 3 infantry required · £12 and 4 grain. A defeat costs 2 regiments and 6 stability.</p>'+
  btn('Negotiate peace · £150','action(negotiateRevolt)','',me.cash<150||S.tax===3||!!c.laws.sedition)+'<p>Requires low or normal taxes and no sedition act.</p>'
  }
- out+='<hr><h3>'+chambers()[0]+'</h3><p>'+votes().map(v=>v.name+' · '+v.support+'%').join('<br>')+'</p><p>Projected support · 67% per body for a charter, 51% for legislation. Approval, stability, taxes and the proposed law influence support.</p>';
+ out+='<hr><h3>'+chambers()[0]+'</h3><p>'+votes().map(v=>v.name+' · '+v.support+'%').join('<br>')+'</p><p>Projected support · 67% per body for a charter, 51% for legislation. Approval, stability, taxes, wealthy families and the proposed law influence support.</p>';
  if(me.i===1&&!c.laws.charter)out+='<p>The Tribunate debates proposals. Legislative approval and constitutional review are simplified here.</p>';
  if(me.i===19&&!c.laws.charter)out+='<p>The US Constitution is in force. Drafting a charter proposes a replacement.</p>';
  if(d){
@@ -222,7 +223,7 @@ function officePanel(n){
  if(o.term){
  out+='<p>'+o.term/12+'-year term · Renewal '+termDate(o.due)+'<br>Challenger · '+o.heir+'</p>';
  if(o.consuls)out+=o.consuls.map((x,j)=>'<p>'+(j?'Third':'Second')+' Consul · '+x.nm+' · Renewal '+termDate(x.due)+'</p>').join('');
- if(n.i===19)out+='<p>Vice President · '+o.vice+' · 4 years</p>';
+ if(n.i===19)out+='<p>Vice President · '+(o.vice||'Vacant')+' · 4 years</p>';
  if(n===me){
  out+='<p>'+(o.retire?'Standing down':('Retention score '+incumbentScore(n)+' · 50 needed. Approval, stability, unrest and time in office affect the result.'))+' You continue as the nation.</p>';
  if(o.due-S.mo<=12&&!o.retire)out+=btn('Build support +8 · £60','action(()=>seekTerm(false))','',!!o.campaign||me.cash<60)+btn('Stand down at term end','action(()=>seekTerm(true))');
@@ -256,4 +257,19 @@ function culturePanel(){
  out+='<hr><small>'+type+' · '+months+' mo</small><h3>'+title+'</h3><p>'+artist+'</p><p>Forecast · '+a.visitors+' visitors/mo · £'+a.income*months+' total receipts before fees</p>'+btn('Book · £'+fee,'action(()=>bookShow('+i+'))','gold',me.cash<fee)
  }
  return out
+}
+function influencePanel(){
+ const I=S.influence,c=S.civic,sign=x=>x>0?'+'+x:String(x);
+ let out=(I.news?'<p>'+I.news+'</p>':'')+'<h3>Protection of office</h3><p>'+me.office.title+' · '+me.leader.nm+'<br>Quarterly assassination risk · '+(S.mo<(me.office.safeUntil||0)?'Temporary protection through '+termDate(me.office.safeUntil):(100*threat(me)).toFixed(2)+'%')+'</p>'+
+ btn(I.guard?'Dismiss protective detail':'Protect office · £4/mo','action(()=>{S.influence.guard=!S.influence.guard})')+
+ '<p>Protection reduces risk by 75%. Unrest, instability and civil war increase it. A succession crisis costs 12 stability.</p><hr><h3>Millionaire families</h3>'+
+ stats({Lobbying:sign(influence(c.draft?.k)),Retention:me.office.term?sign(influence()):'—',Expenses:'£'+patronageCost()+'/mo'})+
+ '<p>Lobbying shifts support in each chamber. Families can oppose a bill even after financing you. Private wealth is shown in millions.</p>';
+ for(const [i,[name,industry,aim]] of houses.entries()){
+ const h=I.houses[i];
+ out+='<hr><small>'+industry+' · £'+h.wealth.toFixed(2)+' million</small><h3>House '+name+'</h3><p>'+aim+'<br>Legislative support '+sign(leverage(i,c.draft?.k))+(me.office.term?' · Retention '+sign(leverage(i)):'')+'</p>';
+ if(h.until>S.mo)out+='<p>Public contract · '+(h.until-S.mo)+' mo remaining</p>';
+ else if(!c.laws.disclosure)out+=btn(h.cool>S.mo?'Available '+termDate(h.cool):h.wealth<1.2?'Insufficient private capital':'Accept £150','action(()=>acceptPatron('+i+'))','',h.cool>S.mo||h.wealth<1.2)
+ }
+ return out+'<hr><p>'+(c.laws.disclosure?'Public accounts act in force. New contracts prohibited.':'Each deal adds 10 legal grievances and costs £5 monthly for 18 months. The family backs your leadership during the contract. Limit private influence with the Public accounts act.')+'</p>'+btn('Constitution & laws',"openView('Laws')")
 }
