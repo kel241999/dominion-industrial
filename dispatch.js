@@ -94,6 +94,96 @@ function drawDispatch(g){
 }
 function arrival(manual){
  let d=S.arrived;if(!d)return;selected=d.id;
+ if(d.route!=null){
+ const t=S.routes[d.route],b=S.N[t.owner];
+ if(manual){launchField(false,t.sea);return}
+ const power=n=>n.army+(t.sea?n.fleet*2:n.gun*2);
+ routeResult(power(me)*(.7+sim.r.f()*.6)>power(b)+(guarded(t)?6:0));
+ delete S.arrived;save();openView('Routes');return
+ }
  if(manual){fight();return}
  attack(me,S.R[d.id],0,undefined,true);delete S.arrived;save();openView('Gazette')
+}
+
+// Commercial concessions are independent of sovereignty over their endpoints.
+function initRoutes(){
+ if(S.routes)return;
+ S.routes=[];S.voyages=[];
+ function add(a,b,sea){
+  const owner=[S.R[a].owner,S.R[b].owner].find(i=>i>=0);
+  if(owner==null)return;
+  const id=S.routes.length;
+  S.routes.push({id,a,b,sea,owner,guard:true,known:owner===me.i||id%4===0,until:0});
+ }
+ for(const n of sim.live()){
+  const edge=G.adj[n.cap].find(e=>!e.sea);
+  if(edge&&!S.routes.some(t=>t.b===n.cap&&t.a===edge.r))add(n.cap,edge.r,false);
+ }
+ for(const l of G.lanes)add(l.a,l.b,true);
+}
+function routeName(t){return S.R[t.a].nm+' – '+S.R[t.b].nm}
+function guarded(t){const n=S.N[t.owner];return t.guard&&(t.sea?n.fleet>0:n.army>=3)}
+function tolls(n){
+ let sum=0;
+ for(const t of S.routes||[]){
+ if(t.owner===n.i)sum+=(t.sea?7:5)-(guarded(t)?2:0);
+ else if(n===me&&t.until>S.mo&&!sim.war(n.i,t.owner))sum+=4;
+ }
+ return sum;
+}
+function routeOrder(id,k,price){
+ const t=S.routes[id],b=S.N[t.owner];
+ if(S.voyages.some(v=>v.id===id)||!b.alive)return 'Order pending';
+ if(k==='guard'){
+ if(t.owner===me.i)t.guard=!t.guard;
+ return;
+ }
+ const survey=k==='survey',raid=k==='raid',cost=survey?8:raid?12:price;
+ if(me.cash<cost||survey===t.known||t.owner===me.i)return 'Check treasury and ownership';
+ if(t.sea&&(raid||survey)&&!me.fleet)return 'A frigate is required';
+ if(raid&&(me.army<3||me.grain<4||sim.deal(me.i,b.i,'nap')||sim.P(me.i,b.i).al))return 'Requires 3 infantry, 4 grain and no alliance or truce';
+ if(!raid&&!survey&&(sim.war(me.i,b.i)||t.until>S.mo))return 'Requires peace and no existing permit';
+ let time=itinerary(me,survey||raid?t.a:b.cap,raid).time;
+ if(!raid&&!survey)time+=itinerary(b,me.cap).time;
+ me.cash-=cost;if(raid)me.grain-=4;
+ S.voyages.push({id,k,cost,owner:t.owner,due:S.mo+time});
+ return 'Return in '+time+' mo';
+}
+function routesTurn(){
+ for(const t of S.routes){
+ if(!S.N[t.owner].alive){
+ t.owner=[S.R[t.a].owner,S.R[t.b].owner,me.i].find(i=>i>=0&&S.N[i].alive)??me.i;
+ t.known ||= t.owner===me.i;t.until=0;
+ }
+ }
+ const pending=[];
+ for(const v of S.voyages){
+ const t=S.routes[v.id],b=S.N[t.owner];
+ if(v.due>S.mo||v.k==='raid'&&S.arrived){pending.push(v);continue}
+ if(v.k==='survey'){t.known=true;log('Charted '+routeName(t));continue}
+ const valid=b.i===v.owner;
+ if(v.k==='raid'){
+ if(!valid||me.army<3||t.sea&&!me.fleet||sim.deal(me.i,b.i,'nap')||sim.P(me.i,b.i).al){log('Route expedition recalled.');continue}
+ S.arrived={route:t.id,id:t.a,b:b.i};continue
+ }
+ if(valid&&!sim.war(me.i,b.i)&&v.cost+sim.O(b.i,me.i)*.25+sim.bond(me.i,b.i)*.25>=(guarded(t)?30:20)){
+ b.cash+=v.cost;t.until=S.mo+12;log('Access granted for 12 months · '+routeName(t))
+ }else{me.cash+=v.cost;log('Offer returned · '+routeName(t))}
+ }
+ S.voyages=pending;
+ if(S.mo%6===0){
+ const targets=S.routes.filter(t=>t.owner===me.i&&!guarded(t));
+ if(targets.length){
+ const t=sim.r.pick(targets),enemy=sim.live().find(n=>sim.war(n.i,me.i)&&(t.sea?n.fleet:n.army>=3));
+ if(enemy&&sim.r.chance(.45)){t.owner=enemy.i;t.guard=true;log(enemy.name+' seized the unguarded route '+routeName(t))}
+ }
+ }
+}
+function routeResult(won){
+ const t=S.routes[S.arrived.route],b=S.N[t.owner];
+ sim.op(b.i,me.i,-35);
+ if(won){t.owner=me.i;t.guard=true;t.until=0}
+ else me.army=Math.max(0,me.army-1);
+ const msg=routeName(t)+(won?' · Toll rights seized.':' · Defeated. One regiment lost.');
+ log(msg);return msg;
 }

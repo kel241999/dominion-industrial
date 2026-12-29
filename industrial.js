@@ -64,7 +64,7 @@ function nameRegions(){
   });
  }
 }
-function bind(s){s.S.mail??=[];s.S.N.forEach(modernize);sim=s;S=s.S;G=s.G;me=s.me;selected=me.cap;nameRegions()}
+function bind(s){s.S.mail??=[];s.S.N.forEach(modernize);sim=s;S=s.S;G=s.G;me=s.me;selected=me.cap;nameRegions();initRoutes()}
 function newWorld(i,seed='Iron Dawn'){
  const s=D.newGame({seed,shape:10,me:-1}),a=s.S;
  a.me={n:i};a.tax=2;a.mo=0;a.events=[];a.log=[];a.trades=[];a.goal=false;
@@ -75,7 +75,7 @@ function newWorld(i,seed='Iron Dawn'){
  }
  for(let [x,y] of [[0,1],[1,2]])a.wars.push({A:[x],B:[y],since:0});
  for(let [x,y] of [[0,2],[1,5]])s.P(x,y).al=1;
- bind(s);openFrontiers();log('The Second Coalition fights France. Select a province or open the cabinet to issue orders.');
+ bind(s);openFrontiers();delete S.routes;initRoutes();log('The Second Coalition fights France. Select a province or open the cabinet to issue orders.');
 }
 function log(t){S.log.unshift(sim.date()+' • '+t);S.log.length=Math.min(60,S.log.length)}
 function save(){try{localStorage.setItem(key,JSON.stringify(sim.save()));return true}catch{say('Storage unavailable. Export your campaign in Menu.');return false}}
@@ -91,7 +91,7 @@ function buy(n,j){
 }
 function budget(n){
  let tax=n===me?S.tax:2,land=sim.own(n.i).length,active=Math.min(n.mills,n.coal);
- let income=land*tax+active*(5+3*n.steam+2*n.loom+6*n.power)+3*n.roads+10*n.rail+S.trades.filter(t=>t.includes(n.i)).length*(5+3*n.wire);
+ let income=tolls(n)+land*tax+active*(5+3*n.steam+2*n.loom+6*n.power)+3*n.roads+10*n.rail+S.trades.filter(t=>t.includes(n.i)).length*(5+3*n.wire);
  if(S.ties)for(let t of Object.values(S.ties))if((t.a===n.i||t.b===n.i)&&t.deals.commerce>S.day&&!sim.war(t.a,t.b)&&S.N[t.a].alive&&S.N[t.b].alive)income+=4;
  let expense=Math.ceil(n.army*.6+n.fleet+n.gun+n.horse+n.school+n.rights+sim.warsOf(n.i).length*4);
  return {income,expense,net:income-expense,active}
@@ -123,7 +123,7 @@ const events={
  300:['The age of rail','Steam railways are now available to states with enough research.','Sponsor engineers · £20','Wait']};
 function advance(){
  if(S.arrived||!me.alive||S.events.length||S.over)return;
- S.day+=30;S.mo++;deliver();frontierTurn();
+ S.day+=30;S.mo++;deliver();frontierTurn();routesTurn();
  for(const n of sim.live()){
  let b=budget(n),regions=sim.own(n.i),count=k=>regions.filter(r=>r.res===k).length;
  n.cash+=b.net;n.coal=C(n.coal+n.mines*2+count('Coal')-b.active,0,120);n.iron=C(n.iron+n.mines*(1+n.steel)+count('Iron'),0,120);

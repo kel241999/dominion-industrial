@@ -21,7 +21,7 @@ function draw(){
  for(let river of G.rivers){path(river.pts);g.strokeStyle='#a0d6d7a0';g.lineWidth=1.6;g.stroke()}
  for(let c of G.land){for(let {e} of c.ed){let edge=G.edges[e],d=G.cells[edge.a===c.id?edge.b:edge.a];if(!d?.land||S.R[d.r].owner!==S.R[c.r].owner){path(edge.pts);g.strokeStyle='#0c2029';g.lineWidth=1.65/scale;g.stroke()}}}
  if(active){path(G.land[selected].poly);g.closePath();g.strokeStyle='#ffe6a0';g.lineWidth=3/scale;g.stroke()}
- relief(g);
+ relief(g);if(active)tradeMap(g);
  for(const r of S.R)if(r.owner===-1){
   const c=G.land[r.id];g.save();g.translate(c.x,c.y);g.scale(1/scale,1/(scale*tilt()));
   g.fillStyle='#fff2b8';g.strokeStyle='#25312e';g.lineWidth=2;
@@ -79,7 +79,7 @@ function render(){
  const head=t=>'<div class="row"><h2>'+t+'</h2>'+btn('✕',"openView('')")+'</div>';
  let html='';
  if(S.over)html='<h2>'+S.over+'</h2><p>'+sim.date()+' · '+me.name+'</p>'+btn('Return to title','exitGame()');
- else if(S.arrived)html='<small>Expedition arrived</small><h2>'+S.R[S.arrived.id].nm+'</h2><p>Campaign paused. Supplies were paid on departure.</p>'+btn('Command in 3D','arrival(true)','gold')+' '+btn('Auto-resolve','arrival(false)')+' '+btn('Stand down','delete S.arrived;save();render()');
+ else if(S.arrived)html='<small>Expedition arrived</small><h2>'+(S.arrived.route!=null?routeName(S.routes[S.arrived.route]):S.R[S.arrived.id].nm)+'</h2><p>Campaign paused. Supplies were paid on departure.</p>'+btn('Command in 3D','arrival(true)','gold')+' '+btn('Auto-resolve','arrival(false)')+' '+btn('Stand down','delete S.arrived;save();render()');
  else if(e)html='<small>Decision required</small><h2>'+e[0]+'</h2><p>'+e[1]+'</p><div class="grid">'+btn(e[2]+'<span>+7 approval · +4 stability</span>','decide(true)','gold',e[0]==='Bread prices rise'?me.grain<8:me.cash<(e[2].includes('15')?15:20))+btn(e[3]+'<span>−3 approval</span>','decide(false)')+'</div>';
  else if(view==='Cabinet')html=head(me.name)+lawPanel(me)+'<p>'+me.gov+' · '+me.city+' · '+sim.own(me.i).length+' provinces</p><small>'+(S.goal?'Industrial power achieved':'Campaign objective')+'</small><p>Operate 8 mills, adopt steam power and hold £250 with at least 60% stability. Build an economy or expand by conquest.</p>'+stats({Revenue:'£'+b.income,Expenses:'£'+b.expense,Grain:me.grain,Wars:sim.warsOf(me.i).length})+'<hr><small>Land tax per province</small><div class="row">'+[1,2,3].map(i=>btn(['Low £1','Normal £2','High £3'][i-1],'S.tax='+i+';save();render()',S.tax===i?'gold':'')).join('')+'</div><p>High taxes lower approval. Low taxes rebuild it. At zero stability or below −£150, your government falls.</p>'+btn('Research',"openView('Research')")+' '+btn('Open industry',"openView('Industry')",'gold');
  else if(view==='Research')html=researchPage();
@@ -87,7 +87,8 @@ function render(){
  let army=view==='Military';
  html=head(view)+inventions()+(army?stats({Infantry:me.army,Cavalry:me.horse,Batteries:me.gun,Frigates:me.fleet}):stats({Coal:me.coal,Iron:me.iron,Grain:me.grain,Research:me.research}))+'<p>'+(army?'Recruit here, then select a foreign province on the map or in World to campaign. Iron available · '+me.iron:'Each mill burns one coal monthly. '+b.active+' of '+me.mills+' working. Food shortages reduce approval.')+'</p><div class="grid">'+projects.map(([k,t,c,d],j)=>army===(j>=4&&j<=7)?btn(t+' · '+me[k]+'<span>£'+c+' · '+d+'</span>','build('+j+')','',me.cash<c||k==='steam'&&!!me.steam||k==='rail'&&(!me.steam||sim.year()<1825)):'').join('')+'</div>'
  }
- else if(view==='World')html=head('World powers')+frontierList()+dispatchList()+'<p>Choose a power to negotiate or campaign. Figures show provinces and infantry.</p>'+sim.live().sort((a,b)=>sim.own(b.i).length-sim.own(a.i).length).map(x=>'<div class="row">'+btn(x.name,'selected='+x.cap+';focusAt(selected);openView(\'Province\')')+'<b>'+(sim.war(me.i,x.i)?'War · ':x!==me&&sim.P(me.i,x.i).al?'Ally · ':'')+sim.own(x.i).length+' / '+x.army+'</b></div>').join('');
+ else if(view==='Routes')html=head('Trade routes')+routesPanel();
+ else if(view==='World')html=head('World powers')+btn('Trade routes',"openView('Routes')",'gold')+frontierList()+dispatchList()+'<p>Choose a power to negotiate or campaign. Figures show provinces and infantry.</p>'+sim.live().sort((a,b)=>sim.own(b.i).length-sim.own(a.i).length).map(x=>'<div class="row">'+btn(x.name,'selected='+x.cap+';focusAt(selected);openView(\'Province\')')+'<b>'+(sim.war(me.i,x.i)?'War · ':x!==me&&sim.P(me.i,x.i).al?'Ally · ':'')+sim.own(x.i).length+' / '+x.army+'</b></div>').join('');
  else if(view==='Province'&&r.owner===-1){
  const t=claimRoute(me,r),q=S.claims.find(x=>x.i===me.i);
  html=head(r.nm)+'<small>Unclaimed frontier</small><p>'+G.land[r.id].terr+' · '+r.res+' · First arrival builds a fort.</p>';
@@ -138,4 +139,35 @@ function lawPanel(n){
  if(n.emancipated)return '<p>Slavery abolished · '+n.emancipated+' · '+scope+'</p>';
  return '<details><summary>Slavery permitted · '+scope+'</summary><p>Enslaved people are denied freedom and forced to work. Resistance and political conflict cost 1 stability each year.</p>'+
  (n===me?'<p>Emancipation ends slavery permanently. Opposition from slaveholders costs 4 stability once.</p>'+btn('Abolish slavery','action(()=>abolish(me))','gold'):'')+'</details>';
+}
+function tradeMap(g){
+ if(view!=='Routes')return;
+ for(const t of S.routes)if(t.known){
+ const a=G.land[t.a],b=G.land[t.b],l=t.sea&&G.lanes.find(l=>l.a===t.a&&l.b===t.b);
+ g.save();g.strokeStyle=t.owner===me.i?'#ffe395':t.sea?'#57edfa':'#fff';
+ g.lineWidth=3/scale;if(!guarded(t))g.setLineDash([5/scale,4/scale]);
+ g.beginPath();g.moveTo(a.x,a.y);if(l)g.quadraticCurveTo(l.cx,l.cy,b.x,b.y);else g.lineTo(b.x,b.y);g.stroke();g.restore()
+ }
+}
+function routesPanel(){
+ const order=(t,k,p=0)=>"action(()=>routeOrder("+t.id+",'"+k+"',"+p+"))";
+ let out='<p>Monthly trade £'+tolls(me)+' · Gold routes are yours. Dashed routes lack protection.</p>';
+ for(const sea of [false,true]){
+ const hidden=S.routes.find(t=>t.sea===sea&&!t.known&&!S.voyages.some(v=>v.id===t.id));
+ if(hidden)out+=btn('Survey '+(sea?'sea':'land')+' · £8',order(hidden,'survey'),' ',me.cash<8||sea&&!me.fleet);
+ }
+ if(!me.fleet)out+='<p>Sea surveys require a frigate.</p>';
+ for(const v of S.voyages)out+='<p>'+ (v.k==='survey'?(S.routes[v.id].sea?'Sea':'Land')+' survey':routeName(S.routes[v.id])+' · '+v.k)+' · '+Math.max(0,v.due-S.mo)+' mo</p>';
+ out+='<p>Access pays £4/mo for 12 months. Trust and larger offers help. Refused payments return. Attacks cost 4 grain and 35 relations.</p>';
+ for(const t of S.routes.filter(t=>t.known)){
+ const n=S.N[t.owner],ours=n===me;
+ out+='<hr><small>'+(t.sea?'Sea':'Land')+' · '+n.name+' · '+(guarded(t)?'Protected':'Exposed')+'</small><h3>'+routeName(t)+'</h3>'+btn('Locate','focusAt('+t.a+')');
+ if(ours)out+=' £'+(t.sea?7:5)+'/mo '+btn(t.guard?'Recall escort':'Escort · £2/mo',order(t,'guard'));
+ else if(!S.voyages.some(v=>v.id===t.id)){
+ if(t.until>S.mo)out+=' Permit · '+(t.until-S.mo)+' mo'+(sim.war(me.i,n.i)?' (suspended)':'');
+ else if(!sim.war(me.i,n.i))for(const p of [20,35])out+=btn('Offer £'+p,order(t,'offer',p),'',me.cash<p);
+ out+=btn('Fight for tolls · £12',order(t,'raid'));
+ }
+ }
+ return out
 }
