@@ -29,11 +29,11 @@ function surface(w,h){
 function trace(g,p){g.beginPath();for(const v of p)g.lineTo(v[0],v[1])}
 function prepareAtlas(){
  if(atlasCache?.map===G)return;
- if(atlasCache&&atlasCache.seed===S.seed&&atlasCache.shape===S.shape){atlasCache.map=G;atlasCache.key=null;return}
+ if(atlasCache&&atlasCache.seed===S.seed&&atlasCache.shape===S.shape&&atlasCache.count===G.land.length){atlasCache.map=G;atlasCache.key=null;return}
  atlasCache?.sheet?.remove?.();
  if(atlasCache?.worker)atlasCache.worker.terminate();
  const k=1.4,w=Math.round(G.W*k),h=Math.round(G.H*k);
- const cache=atlasCache={map:G,seed:S.seed,shape:S.shape,k,w,h,labels:new Map(),sprites:new Map()};
+ const cache=atlasCache={map:G,count:G.land.length,seed:S.seed,shape:S.shape,k,w,h,labels:new Map(),sprites:new Map()};
  if(typeof document.createElement!=='function')return;
  const flat=surface(w,h),g=flat.getContext('2d');
  g.scale(k,k);
@@ -195,7 +195,8 @@ function drawAtlas(g,sliding){
  if(!visible(c)||S.N[S.R[c.r].owner]?.cap===c.r)continue;
  const r=S.R[c.r];
  // At regional scale prioritize the selected province and home territory.
- if(sliding&&scale<1.85&&r.id!==selected&&r.owner!==me.i&&r.owner!==-1)continue;
+ if(!r.island&&sliding&&scale<1.85&&r.id!==selected&&r.owner!==me.i&&r.owner!==-1)continue;
+ if(r.island&&scale>1)label(c,S.N[r.owner]?.name||'Independent',-16*scale-6,'bold 11px Georgia','#ffe3a8',false);
  label(c,r.nm,16*scale+7,'bold 12px Georgia','#fff4d4',false)
  }
  }

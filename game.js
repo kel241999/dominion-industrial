@@ -128,7 +128,8 @@ function render(){
  html=head(view)+inventions()+(army?stats({Infantry:me.army,Cavalry:me.horse,Batteries:me.gun,Frigates:me.fleet}):stats({Coal:me.coal,Iron:me.iron,Grain:me.grain,Research:me.research}))+'<p>'+(army?'Recruit here, then select a foreign province on the map or in World to campaign. Iron available · '+me.iron:'Each mill burns one coal monthly. '+b.active+' of '+me.mills+' working. Food shortages reduce approval.')+'</p><div class="grid">'+projects.map(([k,t,c,d],j)=>j!==10&&army===(j>=4&&j<=7)?btn(t+' · '+me[k]+'<span>£'+c+' · '+d+'</span>','build('+j+')','',me.cash<c||k==='steam'&&!!me.steam):'').join('')+'</div>'
  }
  else if(view==='Routes')html=head('Trade routes')+routesPanel();
- else if(view==='World')html=head('World powers')+btn('Trade routes',"openView('Routes')",'gold')+frontierList()+dispatchList()+'<p>Choose a power to negotiate or campaign. Figures show provinces and infantry.</p>'+sim.live().sort((a,b)=>sim.own(b.i).length-sim.own(a.i).length).map(x=>'<div class="row">'+btn(x.name,'selected='+x.cap+';focusAt(selected);openView(\'Province\')')+'<b>'+(sim.war(me.i,x.i)?'War · ':x!==me&&sim.P(me.i,x.i).al?'Ally · ':'')+sim.own(x.i).length+' / '+x.army+'</b></div>').join('');
+ else if(view==='Islands')html=head('Island ports')+islandPorts();
+ else if(view==='World')html=head('World powers')+btn('Trade routes',"openView('Routes')",'gold')+btn('Islands',"openView('Islands')")+frontierList()+dispatchList()+'<p>Choose a power to negotiate or campaign. Figures show provinces and infantry.</p>'+sim.live().sort((a,b)=>sim.own(b.i).length-sim.own(a.i).length).map(x=>'<div class="row">'+btn(x.name,'selected='+x.cap+';focusAt(selected);openView(\'Province\')')+'<b>'+(sim.war(me.i,x.i)?'War · ':x!==me&&sim.P(me.i,x.i).al?'Ally · ':'')+sim.own(x.i).length+' / '+x.army+'</b></div>').join('');
  else if(view==='Province'&&r.owner===-1){
  const t=claimRoute(me,r),q=S.claims.find(x=>x.i===me.i);
  html=head(r.nm)+'<small>Unclaimed frontier</small><p>'+G.land[r.id].terr+' · '+r.res+' · First arrival builds a fort.</p>';
@@ -144,7 +145,7 @@ function render(){
  html+=btn('All frontiers',"openView('World')");
  }
  else if(view==='Province'){
- html=head(r.nm)+'<p>'+r.division+(r.id===n.cap?' · Capital: '+n.city:'')+'</p>'+dispatchList()+'<p>'+n.name+' · '+G.land[r.id].terr+' · '+r.res+' · Fort '+r.fort+'</p>';
+ html=head(r.nm)+'<p>'+r.division+(r.island?' · '+r.island:'')+(r.id===n.cap?' · Capital: '+n.city:'')+'</p>'+dispatchList()+'<p>'+n.name+' · '+G.land[r.id].terr+' · '+r.res+' · Fort '+r.fort+'</p>';
  if(S.civic.war?.ids.includes(r.id))html+=btn('Rebel control · Civil war',"openView('Laws')");
  else if(n===me)html+=btn('Fortify · £25','me.cash-=25;S.R[selected].fort++;save();render()','',me.cash<25||r.fort>=5)+' '+btn('Recruit forces',"openView('Military')");
  else{
@@ -307,4 +308,15 @@ function influencePanel(){
  else if(!c.laws.disclosure)out+=btn(h.cool>S.mo?'Available '+termDate(h.cool):h.wealth<1.2?'Insufficient private capital':'Accept £150','action(()=>acceptPatron('+i+'))','',h.cool>S.mo||h.wealth<1.2)
  }
  return out+'<hr><p>'+(c.laws.disclosure?'Public accounts act in force. New contracts prohibited.':'Each deal adds 10 legal grievances and costs £5 monthly for 18 months. The family backs your leadership during the contract. Limit private influence with the Public accounts act.')+'</p>'+btn('Constitution & laws',"openView('Laws')")
+}
+
+function islandPorts(){
+ const ports=S.R.filter(r=>r.island);
+ if(!ports.length)return '<p>Add four islands and new sea routes to this save. '+sim.live().slice(0,2).map(n=>n.name).join(' and ')+' will hold the new ports. Existing borders stay in place.</p>'+btn('Add islands to this save','action(chartIslands)','gold');
+ return '<p>Landings require a fleet unless you already hold a neighboring port. Select a port to inspect it.</p>'+
+ [...new Set(ports.map(r=>r.island))].map(name=>{
+ const group=ports.filter(r=>r.island===name);
+ return '<h3>'+name+'</h3><small>'+(new Set(group.map(r=>r.owner)).size>1?'Divided control':'Single power')+'</small>'+
+ group.map(r=>'<div class="row">'+btn(r.nm,`selected=${r.id};focusAt(selected);openView('Province')`)+'<b>'+S.N[r.owner].name+'</b></div>').join('')
+ }).join('')+btn('World powers',"openView('World')")
 }

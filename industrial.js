@@ -75,7 +75,7 @@ function newWorld(i,seed='Iron Dawn',legacy=false){
  }
  for(let [x,y] of [[0,1],[1,2]])a.wars.push({A:[x],B:[y],since:0});
  for(let [x,y] of [[0,2],[1,5]])s.P(x,y).al=1;
- bind(s);openFrontiers();delete S.routes;initRoutes();if(!legacy)return startCentury();log('The Second Coalition fights France. Select a province or open the cabinet to issue orders.');
+ bind(s);openFrontiers();delete S.routes;initRoutes();if(!legacy){chartIslands();return startCentury()}log('The Second Coalition fights France. Select a province or open the cabinet to issue orders.');
 }
 function log(t){S.log.unshift(sim.date()+' • '+t);S.log.length=Math.min(60,S.log.length)}
 function save(){try{localStorage.setItem(key,JSON.stringify(sim.save()));return true}catch{say('Storage unavailable. Export your campaign in Menu.');return false}}
@@ -656,4 +656,46 @@ function politicalTurn(){
  if(n===me&&S.arrived)continue;
  successionCrisis(n)
  }
+}
+
+// Grow islands in open water. Only the new cell IDs and their provinces are saved.
+// An empty ring of sea cells keeps each island separate, even on rerolled maps.
+function chartIslands(){
+ if(S.extension?.length)return;
+ const powers=sim.live().sort((a,b)=>a.i-b.i);
+ if(!powers.length)return;
+ const [a,b=a]=powers;
+ const plans=[
+ ['Crown Island',.16,.36,[[a,'Westhaven','forest'],[b,'Port Est','hills']]],
+ ['Isle of Pines',.84,.64,[[b,'Belle Rive','farm'],[a,'Pinewatch','forest']]],
+ ['Gull Island',.15,.68,[[a,'Gull Island','hills']]],
+ ['Île Verte',.85,.31,[[b,'Île Verte','forest']]]
+ ];
+ const water=G.cells.filter(c=>!c.edge&&!c.land&&c.nb.every(j=>!G.cells[j].land)&&
+ c.poly.every(([x,y])=>x>6&&x<G.W-6&&y>6&&y<G.H-6));
+ const blocked=new Set(),groups=[],regions=[];
+ for(const [name,x,y,ports] of plans){
+  const distance=c=>Math.hypot(c.x-x*G.W,c.y-y*G.H);
+  const pool=water.filter(c=>!blocked.has(c.id)).sort((u,v)=>distance(u)-distance(v));
+  const first=pool.find(c=>ports.length===1||pool.some(p=>c.nb.includes(p.id)));
+  if(!first)continue;
+  const cells=[first];
+  if(ports.length>1)cells.push(pool.find(p=>first.nb.includes(p.id)));
+  cells.sort((u,v)=>u.x-v.x);
+  groups.push(cells.map((c,j)=>{
+   blocked.add(c.id);for(const id of c.nb)blocked.add(id);
+   const [n,nm,terr]=ports[j],owner=n.i;
+   regions.push({id:S.R.length+regions.length,island:name,nm,division:'Island port',owner,ctrl:owner,core:owner,
+    pop:.24,farm:terr==='farm'?1.2:.6,mine:.28,nrg:.1,fac:.3,inf:1,fort:1,dev:0,unr:0,wx:1,
+    res:terr==='farm'?'Grain':terr==='hills'?'Iron':'Coal',sg:null});
+   return [c.id,terr,terr==='hills'?.85:.42]
+  }))
+ }
+ if(!groups.length)return;
+ const oldLanes=G.lanes.length;
+ const expanded=G.extend(groups);
+ G=sim.G=expanded;S.extension=groups;S.R.push(...regions);
+ // Append only. Existing concessions, voyages, and canal orders use route indices.
+ for(const l of G.lanes.slice(oldLanes))addTradeRoute(l.a,l.b,true);
+ return 'Island ports added to the chart.'
 }

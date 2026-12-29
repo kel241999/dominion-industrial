@@ -224,6 +224,9 @@ D.genGeo=function(seed,shapeIn,extension){
   const adj=land.map(c=>c.nb.filter(n=>cells[n].land).map(n=>({r:cells[n].r,sea:false,riv:edges[ek.get(Math.min(c.id,n)+'_'+Math.max(c.id,n))].riv>0})));
   lanes.forEach((l,i)=>{adj[l.a].push({r:l.b,sea:true,lane:i});adj[l.b].push({r:l.a,sea:true,lane:i})});
   const originalLanes=lanes.length;
+  // Reuse the base tessellation when charting ports after country placement.
+  function finishGeography(extension){
+  const firstScenery=land[0].dec?land.length:0;
   if(extension){
     // New territory is appended in save order. Old routes and straits keep
     // their indices, and every disconnected island gets a sea crossing.
@@ -249,7 +252,7 @@ D.genGeo=function(seed,shapeIn,extension){
     }
   }
   /* scenery marks */
-  for(const c of land){const q=new D.Rng(seed+':d'+c.id),n=c.terr==='mount'?6:c.terr==='forest'?11:c.terr==='hills'?5:c.terr==='marsh'?6:c.terr==='desert'?4:c.terr==='tundra'?4:3;c.dec=[];
+  for(const c of land.slice(firstScenery)){const q=new D.Rng(seed+':d'+c.id),n=c.terr==='mount'?6:c.terr==='forest'?11:c.terr==='hills'?5:c.terr==='marsh'?6:c.terr==='desert'?4:c.terr==='tundra'?4:3;c.dec=[];
     for(let i=0;i<n*3&&c.dec.length<n;i++){const a=q.r(0,6.28),d=q.r(16,40),x=c.x+Math.cos(a)*d,y=c.y+Math.sin(a)*d*.9;if(!inPoly(c.poly,x,y)||!inPoly(c.poly,x,y+5))continue;if(c.dec.some(o=>D.dist(o.x,o.y,x,y)<10))continue;c.dec.push({x,y,s:q.r(.8,1.25),v:q.i(0,2)})}
     c.dec.sort((a,b)=>a.y-b.y)}
   /* name the oceans where the water is widest */
@@ -272,7 +275,9 @@ D.genGeo=function(seed,shapeIn,extension){
       if(best)oceans.push({nm,x:best.x,y:best.y,w:.5});
     }
   }
-  return{seed,shape,W,H,cells,edges,verts,land,rivers,lanes,originalLanes,adj,ek,oceans};
+  return{seed,shape,W,H,cells,edges,verts,land,rivers,lanes,originalLanes,adj,ek,oceans,extend:finishGeography};
+  }
+  return finishGeography(extension);
 };
 /* some inland regions hold a lake. Worked out from the world's seed whenever it is asked for, so nothing is saved and old
    campaigns get theirs too. It keeps clear of the city, of roads to the neighbours and of rivers */

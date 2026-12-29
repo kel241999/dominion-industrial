@@ -124,20 +124,20 @@ function arrival(manual){
 }
 
 // Commercial concessions are independent of sovereignty over their endpoints.
-function initRoutes(){
- if(S.routes)return;
- S.routes=[];S.voyages=[];
- function add(a,b,sea){
+function addTradeRoute(a,b,sea){
   const owner=[S.R[a].owner,S.R[b].owner].find(i=>i>=0);
   if(owner==null)return;
   const id=S.routes.length;
   S.routes.push({id,a,b,sea,owner,guard:true,known:owner===me.i||id%4===0,until:0});
  }
+function initRoutes(){
+ if(S.routes)return;
+ S.routes=[];S.voyages=[];
  for(const n of sim.live()){
   const edge=G.adj[n.cap].find(e=>!e.sea);
-  if(edge&&!S.routes.some(t=>t.b===n.cap&&t.a===edge.r))add(n.cap,edge.r,false);
+  if(edge&&!S.routes.some(t=>t.b===n.cap&&t.a===edge.r))addTradeRoute(n.cap,edge.r,false);
  }
- for(const l of G.lanes)add(l.a,l.b,true);
+ for(const l of G.lanes)addTradeRoute(l.a,l.b,true);
 }
 function routeName(t){return S.R[t.a].nm+' – '+S.R[t.b].nm}
 function guarded(t){const n=S.N[t.owner];return t.guard&&(t.sea?n.fleet>0:n.army>=3)}
