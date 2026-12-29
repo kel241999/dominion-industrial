@@ -23,7 +23,7 @@ function draw(sliding=false){
  drawAtlas(ctx,sliding);ctx.restore()
 }
 function slideMap(){draw(true)}
-let drag=null,mapFrame=0,velocity=null;
+let drag=null,mapFrame=0,velocity=null,finalPaint=0;
 const fingers=new Map();
 function clampCamera(){
  cx=C(cx,0,G.W);cy=C(cy,0,G.H)
@@ -41,13 +41,14 @@ function mapStep(now){
  if(Math.hypot(velocity.x,velocity.y)<.025)velocity=null;
  else queueMap()
  }
- slideMap();
+ slideMap();clearTimeout(finalPaint);
+ if(!velocity&&!drag)finalPaint=setTimeout(()=>{if(active&&!field&&!drag)draw()},90);
 
 
 }
 function cancelMap(){
  if(mapFrame)cancelAnimationFrame(mapFrame);
- mapFrame=0;velocity=drag=null;fingers.clear()
+ mapFrame=0;velocity=drag=null;fingers.clear();clearTimeout(finalPaint)
 }
 function gesture(){
  const [a,b]=fingers.values();

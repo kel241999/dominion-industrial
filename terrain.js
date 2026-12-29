@@ -55,7 +55,7 @@ function prepareAtlas(){
  };
  if(typeof Worker!=='undefined'){
  try{
- const worker=cache.worker=new Worker('landscape.js?v=14');
+ const worker=cache.worker=new Worker('landscape.js?v=15');
  worker.onmessage=ev=>finish(ev.data);
  worker.onerror=()=>{worker.terminate();cache.worker=null};
  worker.postMessage(input,[mask.buffer])
@@ -190,5 +190,13 @@ function drawAtlas(g,sliding){
  label(c,(n===me?'★ ':'')+n.name,dy,scale<.5?'bold 11px Georgia':'bold 15px Georgia',color,n===me);
  if(scale>.78)label(c,n.city,dy-16,'12px system-ui','#fff6db',false)
  }
- if(scale>.78)for(const c of G.land)if(visible(c)&&S.N[S.R[c.r].owner]?.cap!==c.r)label(c,S.R[c.r].nm,16*scale+7,'bold 12px Georgia','#fff4d4',false)
+ if(scale>.74){
+ for(const c of G.land){
+ if(!visible(c)||S.N[S.R[c.r].owner]?.cap===c.r)continue;
+ const r=S.R[c.r];
+ // At regional scale prioritize the selected province and home territory.
+ if(sliding&&scale<1.85&&r.id!==selected&&r.owner!==me.i&&r.owner!==-1)continue;
+ label(c,r.nm,16*scale+7,'bold 12px Georgia','#fff4d4',false)
+ }
+ }
 }

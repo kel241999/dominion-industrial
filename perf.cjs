@@ -6,13 +6,13 @@ for(const f of ['core','data','geo','sim','industrial','epoch','press','dispatch
 vm.runInContext(`
 console.log('Zoom · median ms · p95 ms · max ms · frames over 16.7 ms');
 begin();openView('');
-for(let z of [.38,.9,2.2]){
+for(let z of [.38,.9,1.2,2.2]){
  scale=z;draw();let times=[];
- for(let j=-4;j<46;j++){
+ for(let j=-4;j<120;j++){
  cx=G.W*.5+Math.sin(j*.13)*200;cy=G.H*.5+j*5;
  let t=performance.now();slideMap();ctx.getImageData(0,0,1,1);if(j>=0)times.push(performance.now()-t);
  }
- times.sort((a,b)=>a-b);console.log(z,times[23].toFixed(2),times[43].toFixed(2),times[45].toFixed(2),times.filter(x=>x>16.7).length)
+ times.sort((a,b)=>a-b);console.log(z,times[60].toFixed(2),times[113].toFixed(2),times[119].toFixed(2),times.filter(x=>x>16.7).length)
 }
 
 `,c);
