@@ -22,14 +22,56 @@ const powers=[
 ['United States','Philadelphia','Federal republic','Growing ports and inland settlement',2,9,4]];
 const key='dominion.industrial.1800.v1', C=D.clamp;
 let sim,S,G,me,selected,view='',running=null;
-function bind(s){s.S.mail??=[];s.S.N.forEach(modernize);sim=s;S=s.S;G=s.G;me=s.me;selected=me.cap}
+// First entry is the capital area. Mixed lists include smaller historical units.
+const atlas=[
+'County|Middlesex|Kent|Yorkshire|Lancashire|Surrey|Glamorgan|Midlothian|Devon|Norfolk|Cornwall|Essex|Cheshire|Sussex|Dorset|Hampshire|Fife',
+'Department|Seine|Nord|Gironde|Rhône|Bouches-du-Rhône|Finistère|Bas-Rhin|Calvados|Loire-Inférieure|Hérault|Seine-et-Oise|Somme|Var|Ain|Côte-d’Or',
+'Crown land or territory|Lower Austria|Bohemia|Hungary|Galicia|Tyrol|Moravia|Styria|Carinthia|Carniola|Upper Austria|Transylvania|Croatia|Bukovina|Dalmatia',
+'Historical territory|Brandenburg|East Prussia|West Prussia|South Prussia|New East Prussia|Pomerania|Silesia|New Silesia|Magdeburg|Cleves|Mark|Ravensberg|Minden|East Frisia|Ansbach|Bayreuth|Halberstadt|Lingen|Tecklenburg|Moers|Neuchâtel|Guelderland',
+'Governorate|Saint Petersburg|Moscow|Tver|Novgorod|Kazan|Smolensk|Kiev|Tobolsk|Irkutsk|Arkhangelsk|Pskov|Vladimir|Vologda|Perm|Orenburg|Saratov|Kursk|Minsk',
+'Province|Madrid|Galicia|Seville|Granada|Valencia|Toledo|Burgos|Córdoba|Murcia|Salamanca|Segovia|León|Zamora|Cuenca|Ávila',
+'Province or comarca|Estremadura|Minho|Beira|Alentejo|Algarve|Trás-os-Montes|Coimbra|Porto|Évora|Braga|Viseu|Guarda|Lamego|Leiria|Setúbal',
+'County|Stockholm|Uppsala|Malmöhus|Åbo och Björneborg|Nyland och Tavastehus|Österbotten (Vasa)|Västerbotten|Kalmar|Örebro|Gotland|Kronoberg|Halland|Södermanland|Jönköping|Blekinge',
+'Amt|København|Frederiksborg|Odense|Akershus|Buskerud|Nordland|Stavanger|Roskilde|Holbæk|Vejle|Aalborg|Randers|Bornholm',
+'Colonial parish|Le Cap|Port-au-Prince|Les Cayes|Léogâne|Jacmel|Saint-Marc|Les Gonaïves|Port-de-Paix|Jérémie|Petit-Goâve|Limonade|Fort-Dauphin',
+'Imperial district or eyalet|Istanbul|Rumelia|Anatolia|Bosnia|Damascus|Aleppo|Baghdad|Egypt|Erzurum|Diyarbekir|Morea|Silistra|Trebizond|Van',
+'Province or region|Tehran|Fars|Azerbaijan|Kerman|Gilan|Mazandaran|Isfahan|Yazd|Qazvin|Kurdistan|Hamadan|Kashan',
+'Confederate territory or region|Pune|Nagpur|Baroda|Indore|Gwalior|Satara|Khandesh|Konkan|Malwa|Berar|Bundelkhand|Ujjain|Dhar|Dewas',
+'Province|Zhili|Shandong|Jiangsu|Guangdong|Sichuan|Hubei|Yunnan|Fujian|Zhejiang|Henan|Shaanxi|Shanxi|Hunan|Jiangxi|Anhui|Guizhou|Guangxi|Gansu',
+'Province (kuni)|Musashi|Satsuma|Mutsu|Yamashiro|Owari|Tosa|Chōshū (Nagato)|Dewa|Hizen|Shinano|Awa|Kai|Kaga|Ise|Echigo',
+'Province (do) or local district|Gyeonggi|Chungcheong|Jeolla|Gyeongsang|Gangwon|Hwanghae|Pyeongan|Hamgyeong|Kaesong|Suwon|Jeonju|Pyongyang|Daegu|Gyeongju',
+'Mueang|Krung Thep|Ayutthaya|Phitsanulok|Nakhon Ratchasima|Nakhon Si Thammarat|Songkhla|Thalang|Phetchaburi|Ratchaburi|Chanthaburi|Suphan Buri',
+'Constituent state or territory|Kumasi|Mampong|Juaben|Bekwai|Kokofu|Nsuta|Kumawu|Offinso|Adansi|Banda|Bono|Akyem',
+'Historical region|Saïss|Rif|Souss|Tafilalt|Haouz|Chaouia|Doukkala|Abda|Gharb|Tadla|Chiadma|Haha',
+'State|Pennsylvania|Virginia|New York|Massachusetts|Maryland|Kentucky|Georgia|Tennessee|Vermont|North Carolina|South Carolina|Connecticut|Rhode Island|New Hampshire|New Jersey|Delaware'
+].map(line=>line.split('|'));
+function nameRegions(){
+ for(const n of S.N){
+  const [kind,...names]=atlas[n.i], cells=S.R.filter(r=>r.core===n.i);
+  const seat=cells.find(r=>r.nm===n.city)||cells.find(r=>r.id===n.cap)||cells[0];
+  cells.sort((a,b)=>(b===seat)-(a===seat)||G.land[a.id].y-G.land[b.id].y||a.id-b.id);
+  cells.forEach((r,i)=>{
+   if(r.division)return;
+   const base=names[i%names.length];
+   r.division=kind;
+   r.nm=base;
+   if(i+names.length<cells.length||i>=names.length){
+    const parts=cells.filter((_,j)=>j%names.length===i%names.length);
+    const idx=parts.indexOf(r);
+    r.nm=(idx===0?'North ':idx===parts.length-1?'South ':idx===1?'Central ':'Lower ')+base;
+    r.division='Map sector · '+kind;
+   }
+  });
+ }
+}
+function bind(s){s.S.mail??=[];s.S.N.forEach(modernize);sim=s;S=s.S;G=s.G;me=s.me;selected=me.cap;nameRegions()}
 function newWorld(i,seed='Iron Dawn'){
  const s=D.newGame({seed,shape:10,me:-1}),a=s.S;
  a.me={n:i};a.tax=2;a.mo=0;a.events=[];a.log=[];a.trades=[];a.goal=false;
  for(const n of a.N){
  let [name,city,gov,brief,mills,army,fleet]=powers[n.i];
  Object.assign(n,{name,city,gov,brief,mills,army,fleet,cash:125,coal:15,iron:12,grain:24,stab:70,approval:63,mines:2,farms:3,roads:1,gun:1,horse:1,steam:0,rail:0,rights:0,school:0,research:0});
- for(const r of s.own(n.i)){r.nm=r.id===n.cap?city:city+' · '+(r.id+1);r.res=r.farm>1?'Grain':r.mine>.42?'Coal':'Iron';r.fort=r.id===n.cap?2:0}
+ for(const r of s.own(n.i)){r.nm=r.id===n.cap?city:'';r.res=r.farm>1?'Grain':r.mine>.42?'Coal':'Iron';r.fort=r.id===n.cap?2:0}
  }
  for(let [x,y] of [[0,1],[1,2]])a.wars.push({A:[x],B:[y],since:0});
  for(let [x,y] of [[0,2],[1,5]])s.P(x,y).al=1;
@@ -68,7 +110,7 @@ function attack(a,r,plan,outcome,paid=false){
  power*=advantage(a);defense*=advantage(b);
  let won=outcome??(power>=defense),loss=Math.min(a.army,won?1:3),other=Math.min(b.army,won?3:1);a.army-=loss;b.army-=other;
  if(won){r.owner=r.ctrl=a.i;r.fort=0;a.stab-=2;b.stab-=4;
- if(b.cap===r.id){let next=sim.own(b.i)[0];if(next)b.cap=next.id;else{b.alive=false;S.wars=S.wars.filter(w=>!w.A.includes(b.i)&&!w.B.includes(b.i));S.trades=S.trades.filter(t=>!t.includes(b.i));for(let n of sim.live())sim.P(n.i,b.i).al=0;log(b.name+' has fallen.')}}}
+ if(b.cap===r.id){let next=sim.own(b.i)[0];if(next){b.cap=next.id;b.city=next.nm;}else{b.alive=false;S.wars=S.wars.filter(w=>!w.A.includes(b.i)&&!w.B.includes(b.i));S.trades=S.trades.filter(t=>!t.includes(b.i));for(let n of sim.live())sim.P(n.i,b.i).al=0;log(b.name+' has fallen.')}}}
  let result=a.name+(won?' captured ':' failed to take ')+r.nm+' from '+b.name+'. Regiments lost '+loss+' / '+other+'.';log(result);return result
 }
 const events={
@@ -101,7 +143,7 @@ function advance(){
  else if(foe&&sim.r.chance(.17)){let r=sim.r.pick(sim.own(foe.i));if(r)sendOrder(n,foe,'march',r.id,false,sim.r.i(0,2))}
  }
  if(S.mo===48&&S.N[9].alive){S.N[9].name='Haiti';S.N[9].gov='Independent state'}
- if(S.mo===11&&S.N[19].alive){S.N[19].city='Washington';S.R[S.N[19].cap].nm='Washington'}
+ if(S.mo===11&&S.N[19].alive){S.N[19].city='Washington'}
  if(events[S.mo])S.events.push(events[S.mo]);
  else if(S.mo%9===0)S.events.push(sim.r.pick([events[2],events[12]]));
  if(!me.alive||me.stab<=0||me.cash< -150)S.over='Your government has fallen.';
