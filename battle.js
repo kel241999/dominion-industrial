@@ -2,19 +2,20 @@
 let frameId,lastTime=0,fx=[],barTime=0;
 function practice(sea=false){launchField(true,sea)}
 function fight(){let r=S.R[selected];launchField(false,!G.adj[r.id].some(e=>!e.sea&&S.R[e.r].owner===me.i))}
-function launchField(drill,sea){
+function launchField(drill,sea,civil=false){
  const trade=!drill&&S.arrived?.route!=null?S.routes[S.arrived.route]:null;
- const a=drill?S.N[choice]:me,b=drill?S.N[choice===1?0:1]:S.N[trade?trade.owner:S.R[selected].owner];
+ const a=drill?S.N[choice]:me,b=drill?S.N[choice===1?0:1]:civil?{...me,name:'Rebel forces',army:S.civic.war.army,gun:Math.floor(me.gun/2)}:S.N[trade?trade.owner:S.R[selected].owner];
  if(!drill&&(a.army<3||(!S.arrived&&(a.cash<12||a.grain<4))||sea&&!a.fleet))return say('Requires 3 infantry, £12, 4 grain and a ship for a landing.');
  let units=[];
  for(let side of [0,1]){
  let n=side?b:a;
  for(let lane=0;lane<3;lane++){
- let count=drill?12:n.army+sim.allies(n.i).length*2+(sea?n.fleet*2:0)+(side?(trade?(guarded(trade)?6:0):S.R[selected].fort*2):0);
+ let count=drill?12:n.army+(civil?0:sim.allies(n.i).length*2)+(sea?n.fleet*2:0)+(side?(trade?(guarded(trade)?6:0):S.R[selected].fort*2):0);
  let max=65+Math.min(170,count*3.5);
  units.push({side,lane,y:side?18:84,hp:max,max,fire:lane*.45+side*.25,flash:0,power:drill?1:C(.65+count*.027,.7,2.3)})
  }}
- let f={drill,sea,units,t:0,lane:1,paused:true,stance:'Advance',cd:0,charge:0,gun:drill?2:a.gun,horse:drill?2:a.horse,target:selected,ours:a.name,theirs:b.name,place:drill?(sea?'Channel exercise':'Training grounds'):trade?routeName(trade):S.R[selected].nm,info:'Select a sector and press Start. Your forces wear blue.'};
+ let f={civil,drill,sea,units,t:0,lane:1,paused:true,stance:'Advance',cd:0,charge:0,gun:drill?2:a.gun,horse:drill?2:a.horse,target:selected,ours:a.name,theirs:b.name,place:drill?(sea?'Channel exercise':'Training grounds'):trade?routeName(trade):S.R[selected].nm,info:'Select a sector and press Start. Your forces wear blue.'};
+ if(civil){me.cash-=12;me.grain-=4}
  setupTeams(f,a,b);
  if(!drill){S.field=f;save()}enterField(f)
 }
@@ -75,15 +76,15 @@ function fieldFrame(now){
  if(dt>=.032){lastTime=now;if(!field.paused){fieldStep(dt);paintField();if(now-barTime>450){barTime=now;fieldUI();if(!field.drill&&!field.done&&field.t>=(field.saveAt||0)){field.saveAt=field.t+5;save()}}}}
  frameId=requestAnimationFrame(fieldFrame)
 }
-function withdraw(){if(field.drill||!field.t)leaveField();else{field.paused=true;if(confirm('Withdraw and accept a campaign defeat?'))finishField(false);else fieldUI()}}
+function withdraw(){if(field.civil&&!field.done){field.paused=true;if(confirm('Concede this district battle?'))finishField(false);else fieldUI();return}if(field.drill||!field.t)leaveField();else{field.paused=true;if(confirm('Withdraw and accept a campaign defeat?'))finishField(false);else fieldUI()}}
 function finishField(won){
  let f=field;if(f.done)return;f.won=won;f.paused=true;
- f.done=f.drill?'Blue strength '+strength(0)+'% · Red strength '+strength(1)+'%. Your campaign is unchanged.':S.arrived?.route!=null?routeResult(won):attack(me,S.R[f.target],0,won,!!S.arrived);
+ f.done=f.drill?'Blue strength '+strength(0)+'% · Red strength '+strength(1)+'%. Your campaign is unchanged.':f.civil?civilResult(won):S.arrived?.route!=null?routeResult(won):attack(me,S.R[f.target],0,won,!!S.arrived);
  if(!f.drill){delete S.arrived;delete S.field;save()}fieldUI()
 }
 function leaveField(){
  let f=field;cancelAnimationFrame(frameId);field=null;$('command').hidden=true;$('command').innerHTML='';
- if(f.drill){title();start.hidden=false;draw()}else{delete S.field;save();selected=f.target;hud.hidden=nav.parentElement.hidden=document.querySelector('.tools').hidden=false;focusAt(selected);openView('Province')}
+ if(f.drill){title();start.hidden=false;draw()}else{delete S.field;save();selected=f.target;hud.hidden=nav.parentElement.hidden=document.querySelector('.tools').hidden=false;focusAt(selected);openView(f.civil?'Laws':'Province')}
 }
 function paintField(){
  let f=field,g=ctx,top=H<540?70:100,bottom=H-(H<540?137:190),span=Math.max(105,bottom-top),width=Math.min(W,span*1.65);

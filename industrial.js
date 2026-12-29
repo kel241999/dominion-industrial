@@ -64,7 +64,7 @@ function nameRegions(){
   });
  }
 }
-function bind(s){s.S.mail??=[];s.S.N.forEach(modernize);sim=s;S=s.S;G=s.G;me=s.me;selected=me.cap;nameRegions();initRoutes()}
+function bind(s){s.S.mail??=[];s.S.N.forEach(modernize);sim=s;S=s.S;G=s.G;me=s.me;selected=me.cap;nameRegions();initRoutes();civicInit()}
 function newWorld(i,seed='Iron Dawn'){
  const s=D.newGame({seed,shape:10,me:-1}),a=s.S;
  a.me={n:i};a.tax=2;a.mo=0;a.events=[];a.log=[];a.trades=[];a.goal=false;
@@ -92,7 +92,7 @@ function buy(n,j){
 }
 function budget(n){
  let tax=n===me?S.tax:2,land=sim.own(n.i).length,active=Math.min(n.mills,n.coal);
- let income=tolls(n)+land*tax+active*(5+3*n.steam+2*n.loom+6*n.power)+3*n.roads+18*n.rail+12*n.cars+S.trades.filter(t=>t.includes(n.i)).length*(5+3*n.wire);
+ let income=-(n===me?(S.civic?.war?.ids.length||0)*(tax+4):0)+tolls(n)+land*tax+active*(5+3*n.steam+2*n.loom+6*n.power)+3*n.roads+18*n.rail+12*n.cars+S.trades.filter(t=>t.includes(n.i)).length*(5+3*n.wire);
  if(S.ties)for(let t of Object.values(S.ties))if((t.a===n.i||t.b===n.i)&&t.deals.commerce>S.day&&!sim.war(t.a,t.b)&&S.N[t.a].alive&&S.N[t.b].alive)income+=4;
  let expense=Math.ceil(n.army*.6+n.fleet+n.gun+n.horse+n.school+n.rights+sim.warsOf(n.i).length*4);
  return {income,expense,net:income-expense,active}
@@ -149,6 +149,7 @@ function advance(){
  if(S.mo===11&&S.N[19].alive){S.N[19].city='Washington'}
  if(events[S.mo])S.events.push(events[S.mo]);
  else if(S.mo%9===0)S.events.push(sim.r.pick([events[2],events[12]]));
+ civicTurn();
  if(!me.alive||me.stab<=0||me.cash< -150)S.over='Your government has fallen.';
  if(!S.goal&&budget(me).active>=8&&me.steam&&me.stab>=60&&me.cash>=250){S.goal=true;log('Industrial power achieved. Your campaign continues.')}
 }
@@ -278,7 +279,7 @@ const slaveryLaws={
 };
 function abolish(n){
  if(!slaveryLaws[n.i]||n.emancipated)return;
- n.emancipated=sim.year();
+ n.emancipated=sim.year();if(n===me)S.civic.legal=C(S.civic.legal+10,0,100);
  n.stab=C(n.stab-4,0,100);
  log(n.name+' abolished slavery. Former slaveholders oppose emancipation.');
  return 'Emancipation enacted';
@@ -288,4 +289,108 @@ function abolitionTurn(n){
  if(n!==me&&sim.r.chance(.025+.025*Math.min(3,n.rights)))return abolish(n);
  n.stab=Math.max(0,n.stab-1);
  if(n===me)log('Enslaved people resist bondage. Abolitionists petition the government. Stability −1.');
+}
+
+// Civil government models the player cabinet. Support is a percentage, not a historical roll call.
+const assemblies={
+ 0:['Parliament','House of Commons','House of Lords'],
+ 1:['Constitution of Year VIII','Corps législatif','Sénat conservateur'],
+ 7:['Riksdag of the Estates','Nobility','Clergy','Burghers','Peasantry'],
+ 19:['Congress','House of Representatives','Senate']
+};
+const offices={jurist:['Constitutional jurist',90],delegate:['Provincial delegate',60],judge:['Chief judge',100],minister:['Finance minister',75],advocate:['Civil rights advocate',65]};
+const bills={
+ charter:['Written constitution',210,360,12,'jurist','delegate','Ratify a charter with a choice of executive powers.'],
+ jury:['Trial by jury',90,130,6,'jurist','judge','Reduces legal grievances each month.'],
+ equality:['Equal civil rights',120,180,8,'advocate','judge','Equal standing in civil courts. Reduces racial grievances over time.'],
+ tax:['Tax relief act',65,110,4,'minister','delegate','Caps land taxes at normal and eases tax unrest.'],
+ pressLaw:['Freedom of the press',85,95,5,'jurist','advocate','Improves approval quarterly unless the sedition act is in force.'],
+ sedition:['Sedition act',65,90,3,'minister','judge','Restricts dissent. +8 stability now, but legal grievances grow.'],
+ repeal:['Repeal the sedition act',40,55,2,'delegate','jurist','Ends restrictions on dissent.']
+};
+function civicInit(){
+ S.civic??={staff:{},laws:{},race:slaveryLaws[me.i]&&!me.emancipated?28:5,legal:8,tax:0,lobby:0,mode:'Representative'};
+}
+function chambers(){
+ const c=S.civic;
+ if(me.i===1&&c.laws.charter)return ['Constitutional legislature','Corps législatif','Sénat conservateur'];
+ return assemblies[me.i]||(c.laws.charter&&c.mode==='Representative'?['National legislature','Elected assembly']:['Government','Council of state'])
+}
+function votes(){
+ const c=S.civic;
+ return chambers().slice(1).map((name,i)=>{
+ const reform=['equality','charter','pressLaw'].includes(c.draft?.k);
+ const base=i%2?me.stab:me.approval;
+ const support=C(Math.round(28+base*.5+c.lobby-(i%2&&reform?12:0)-(i%2===0&&S.tax===3?12:0)-(c.draft?.k==='sedition'&&i%2===0?12:0)),0,100);
+ return {name,support}
+ });
+}
+function hireOffice(k){
+ const c=S.civic,[name,cost]=offices[k];
+ if(c.staff[k]||me.cash<cost)return 'Appointment unavailable';
+ me.cash-=cost;c.staff[k]=true;return name+' appointed'
+}
+function legalOrder(k,mode){
+ const c=S.civic,[name,start,end,months,writer,sponsor]=bills[k];
+ if(c.laws[k]||k==='repeal'&&!c.laws.sedition)return 'Unavailable';
+ if(!c.draft){
+ if(!c.staff[writer]||me.cash<start)return 'Appoint the drafter and fund the project first';
+ me.cash-=start;c.draft={k,mode,due:S.mo+months};c.lobby=0;log(name+' enters drafting.');return
+ }
+ if(c.draft.k!==k||S.mo<c.draft.due||!c.staff[sponsor]||me.cash<end)return 'Check drafting time, sponsor and funds';
+ const threshold=k==='charter'?67:51;
+ if(votes().some(v=>v.support<threshold))return 'Insufficient support. Seek a compromise.';
+ me.cash-=end;c.laws[k]=sim.year();
+ if(k==='charter'){c.mode=c.draft.mode;if(c.mode==='Executive')me.stab=Math.min(100,me.stab+10);me.gov=c.mode==='Representative'?'Representative constitutional government':'Chartered executive';c.legal+=c.mode==='Representative'?-8:15}
+ if(k==='equality'){c.race-=15;c.legal+=10}
+ if(k==='tax'){S.tax=Math.min(S.tax,2);c.tax-=25}
+ if(k==='jury')c.legal-=12;
+ if(k==='sedition'){delete c.laws.repeal;c.legal+=24;me.stab=C(me.stab+8,0,100)}
+ if(k==='repeal'){delete c.laws.sedition;c.legal-=24}
+ for(const key of ['legal','tax','race'])c[key]=C(c[key],0,100);
+ delete c.draft;c.lobby=0;log(name+' ratified in '+sim.year()+'.');return 'Ratified'
+}
+function compromise(){
+ const c=S.civic;
+ if(!c.draft||c.lobby>=50||me.cash<35||c.last===S.mo)return;
+ me.cash-=35;c.lobby+=10;c.last=S.mo
+}
+function tension(){const c=S.civic;return Math.min(100,c.race+c.tax+c.legal)}
+function civicTurn(){
+ const c=S.civic,l=c.laws;
+ const before=tension();
+ c.tax=C(c.tax+(S.tax===3?4:S.tax===1?-5:-2),0,100);
+ c.legal=C(c.legal+(l.sedition?3:0)+(me.approval<40?2:0)-(l.jury?1:0)-(l.charter&&c.mode==='Representative'?1:0),0,100);
+ c.race=C(c.race+(slaveryLaws[me.i]&&!me.emancipated&&S.mo%3===0?1:0)-(l.equality?2:me.emancipated?1:0),0,100);
+ if(l.pressLaw&&!l.sedition&&S.mo%3===0)me.approval=Math.min(100,me.approval+2);
+ if(c.draft?.due===S.mo)log(bills[c.draft.k][0]+' ready for a vote in Cabinet.');
+ if(!c.war){
+ if(before<70&&tension()>=70)log('Civil war warning · Open Cabinet to address grievances.');
+ if(tension()<100||S.mo<(c.truce||0))return;
+ const provinces=sim.own(me.i).filter(r=>r.id!==me.cap);
+ if(!provinces.length)return;
+ const ids=provinces.slice(0,Math.ceil(provinces.length/3)).map(r=>r.id);
+ const defect=Math.floor(me.army*.3);me.army-=defect;
+ c.war={ids,army:Math.max(4,defect),last:-1};
+ log('Civil war! '+defect+' regiments defected. Open Cabinet to negotiate or fight.');
+ }else{
+ c.war.ids=c.war.ids.filter(id=>S.R[id].owner===me.i&&id!==me.cap);
+ if(!c.war.ids.length){endRevolt();return}
+ me.stab=Math.max(0,me.stab-2);
+ }
+}
+function endRevolt(){
+ const c=S.civic;delete c.war;c.tax=0;c.legal=Math.min(c.legal,15);c.race=Math.min(c.race,40);c.truce=S.mo+12;log('Civil war ended. A twelve-month armistice begins.')
+}
+function negotiateRevolt(){
+ const c=S.civic;
+ if(!c.war||me.cash<150||S.tax===3||c.laws.sedition)return;
+ me.cash-=150;endRevolt()
+}
+function civilResult(won){
+ const w=S.civic.war;w.last=S.mo;
+ if(won){w.ids.shift();if(!w.ids.length)endRevolt()}
+ else{me.army=Math.max(0,me.army-2);me.stab=Math.max(0,me.stab-6)}
+ const msg=won?'Government forces restored control.':'The rebels held. Two regiments lost and stability fell by six.';
+ log(msg);return msg
 }

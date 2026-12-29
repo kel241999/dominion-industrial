@@ -15,7 +15,7 @@ function draw(){
  g.strokeStyle='#8baea726';g.lineWidth=1/scale;g.beginPath();for(let i=-3000;i<5000;i+=110){g.moveTo(i,-3000);g.lineTo(i,5000);g.moveTo(-3000,i);g.lineTo(5000,i)}g.stroke();
  function path(p){g.beginPath();for(let [x,y] of p)g.lineTo(x,y)}
  for(let l of G.lanes){let a=G.land[l.a],b=G.land[l.b];g.setLineDash([5,7]);g.beginPath();g.moveTo(a.x,a.y);g.quadraticCurveTo(l.cx,l.cy,b.x,b.y);g.strokeStyle='#b5d3d177';g.stroke();g.setLineDash([])}
- for(let c of G.land){let r=S.R[c.r],n=S.N[r.owner];path(c.poly);g.closePath();g.fillStyle=layer?({Coal:'#677981',Iron:'#c6855e',Grain:'#cebc78'})[r.res]:n?.col||'#dfd6b6';g.fill();g.fillStyle=r.owner===me.i?'#ffe9b51f':'#1b252e48';g.fill();g.strokeStyle='#13272f88';g.lineWidth=.9/scale;g.stroke();
+ for(let c of G.land){let r=S.R[c.r],n=S.N[r.owner];path(c.poly);g.closePath();g.fillStyle=S.civic.war?.ids.includes(r.id)?'#aa3e39':layer?({Coal:'#677981',Iron:'#c6855e',Grain:'#cebc78'})[r.res]:n?.col||'#dfd6b6';g.fill();g.fillStyle=r.owner===me.i?'#ffe9b51f':'#1b252e48';g.fill();g.strokeStyle='#13272f88';g.lineWidth=.9/scale;g.stroke();
  if(!tilted&&scale>.45)for(let p of c.dec){g.fillStyle='#152e3070';let x=p.x,y=p.y;if(c.terr==='forest'||c.terr==='mount'||c.terr==='hills'){let h=c.terr==='mount'?11:6;path([[x-5,y],[x,y-h],[x+5,y]]);g.fill()}else g.fillRect(x,y,4,1)}
  }
  for(let river of G.rivers){path(river.pts);g.strokeStyle='#a0d6d7a0';g.lineWidth=1.6;g.stroke()}
@@ -63,7 +63,7 @@ function loadGame(){resume(JSON.parse(localStorage.getItem(key)));play();if(S.fi
 function play(){active=true;start.hidden=true;hud.hidden=nav.parentElement.hidden=document.querySelector('.tools').hidden=false;home()}
 function stop(){clearInterval(running);running=null}
 function toggle(){if(running)stop();else if(!S.arrived&&!S.events.length&&!S.over){view='';running=setInterval(tick,1700)}render()}
-function tick(){let l=S.log[0];advance();if(S.events.length||S.over||S.arrived)stop();if(l!==S.log[0])say(S.log[0]);save();render()}
+function tick(){let l=S.log[0],risk=tension(),warBefore=S.civic.war;advance();if(!warBefore&&S.civic.war||risk<70&&tension()>=70||S.civic.draft?.due===S.mo){stop();view='Laws'}if(S.events.length||S.over||S.arrived)stop();if(l!==S.log[0])say(S.log[0]);save();render()}
 function openView(v){stop();view=v;render();panel.scrollTop=0}
 function action(f){let t=f();save();render();if(t)say(t)}
 function build(j){action(()=>buy(me,j)?projects[j][1]+' commissioned.':'Check treasury, iron, research and date requirements.')}
@@ -81,7 +81,8 @@ function render(){
  if(S.over)html='<h2>'+S.over+'</h2><p>'+sim.date()+' · '+me.name+'</p>'+btn('Return to title','exitGame()');
  else if(S.arrived)html='<small>Expedition arrived</small><h2>'+(S.arrived.route!=null?routeName(S.routes[S.arrived.route]):S.R[S.arrived.id].nm)+'</h2><p>Campaign paused. Supplies were paid on departure.</p>'+btn('Command in 3D','arrival(true)','gold')+' '+btn('Auto-resolve','arrival(false)')+' '+btn('Stand down','delete S.arrived;save();render()');
  else if(e)html='<small>Decision required</small><h2>'+e[0]+'</h2><p>'+e[1]+'</p><div class="grid">'+btn(e[2]+'<span>+7 approval · +4 stability</span>','decide(true)','gold',e[0]==='Bread prices rise'?me.grain<8:me.cash<(e[2].includes('15')?15:20))+btn(e[3]+'<span>−3 approval</span>','decide(false)')+'</div>';
- else if(view==='Cabinet')html=head(me.name)+lawPanel(me)+'<p>'+me.gov+' · '+me.city+' · '+sim.own(me.i).length+' provinces</p><small>'+(S.goal?'Industrial power achieved':'Campaign objective')+'</small><p>Operate 8 mills, adopt steam power and hold £250 with at least 60% stability. Build an economy or expand by conquest.</p>'+stats({Revenue:'£'+b.income,Expenses:'£'+b.expense,Grain:me.grain,Wars:sim.warsOf(me.i).length})+'<hr><small>Land tax per province</small><div class="row">'+[1,2,3].map(i=>btn(['Low £1','Normal £2','High £3'][i-1],'S.tax='+i+';save();render()',S.tax===i?'gold':'')).join('')+'</div><p>High taxes lower approval. Low taxes rebuild it. At zero stability or below −£150, your government falls.</p>'+btn('Research',"openView('Research')")+' '+btn('Open industry',"openView('Industry')",'gold');
+ else if(view==='Laws')html=head('Constitution & laws')+civicPanel();
+ else if(view==='Cabinet')html=head(me.name)+btn((S.civic.war?'Civil war':'Constitution & laws')+' · Unrest '+tension()+'/100',"openView('Laws')",'gold')+lawPanel(me)+'<p>'+me.gov+' · '+me.city+' · '+sim.own(me.i).length+' provinces</p><small>'+(S.goal?'Industrial power achieved':'Campaign objective')+'</small><p>Operate 8 mills, adopt steam power and hold £250 with at least 60% stability. Build an economy or expand by conquest.</p>'+stats({Revenue:'£'+b.income,Expenses:'£'+b.expense,Grain:me.grain,Wars:sim.warsOf(me.i).length+(S.civic.war?1:0)})+'<hr><small>Land tax per province</small><div class="row">'+[1,2,3].map(i=>btn(['Low £1','Normal £2','High £3'][i-1],'S.tax='+i+';save();render()',S.tax===i?'gold':'',i===3&&!!S.civic.laws.tax)).join('')+'</div><p>High taxes lower approval. Low taxes rebuild it. At zero stability or below −£150, your government falls.</p>'+btn('Research',"openView('Research')")+' '+btn('Open industry',"openView('Industry')",'gold');
  else if(view==='Research')html=researchPage();
  else if(view==='Industry'||view==='Military'){
  let army=view==='Military';
@@ -99,7 +100,8 @@ function render(){
  }
  else if(view==='Province'){
  html=head(r.nm)+'<p>'+r.division+(r.id===n.cap?' · Capital: '+n.city:'')+'</p>'+dispatchList()+'<p>'+n.name+' · '+G.land[r.id].terr+' · '+r.res+' · Fort '+r.fort+'</p>';
- if(n===me)html+=btn('Fortify · £25','me.cash-=25;S.R[selected].fort++;save();render()','',me.cash<25||r.fort>=5)+' '+btn('Recruit forces',"openView('Military')");
+ if(S.civic.war?.ids.includes(r.id))html+=btn('Rebel control · Civil war',"openView('Laws')");
+ else if(n===me)html+=btn('Fortify · £25','me.cash-=25;S.R[selected].fort++;save();render()','',me.cash<25||r.fort>=5)+' '+btn('Recruit forces',"openView('Military')");
  else{
  let p=sim.P(me.i,n.i),op=sim.O(n.i,me.i),sea=!G.adj[r.id].some(x=>!x.sea&&S.R[x.r].owner===me.i);
  html+=lawPanel(n)+stats({Relations:op,Infantry:n.army,Frigates:n.fleet,Provinces:sim.own(n.i).length})+'<hr>';
@@ -175,4 +177,40 @@ function routesPanel(){
  }
  }
  return out
+}
+function civicPanel(){
+ const c=S.civic,d=c.draft,w=c.war;
+ let out=stats({Racial:c.race,Legal:c.legal,Tax:c.tax,Unrest:tension()})+
+ '<p>Warning at 70. At 100 unrest, provinces can revolt. High taxes, restrictions on dissent, low approval and racial injustice raise grievances. Tax relief, jury trials and equal rights can lower them.</p>';
+ if(w){
+ out+='<hr><h3>Civil war</h3><p>Rebel districts · '+w.ids.map(i=>S.R[i].nm).join(', ')+'. Each costs its land tax and £4 monthly. Stability falls 2 per month.</p>'+
+ btn('Fight in '+S.R[w.ids[0]].nm,'civilBattle()','gold',me.army<3||me.cash<12||me.grain<4||w.last===S.mo)+
+ '<p>One battle per month · 3 infantry required · £12 and 4 grain. A defeat costs 2 regiments and 6 stability.</p>'+
+ btn('Negotiate peace · £150','action(negotiateRevolt)','',me.cash<150||S.tax===3||!!c.laws.sedition)+'<p>Requires low or normal taxes and no sedition act.</p>'
+ }
+ out+='<hr><h3>'+chambers()[0]+'</h3><p>'+votes().map(v=>v.name+' · '+v.support+'%').join('<br>')+'</p><p>Projected support · 67% per body for a charter, 51% for legislation. Approval, stability, taxes and the proposed law influence support.</p>';
+ if(me.i===1&&!c.laws.charter)out+='<p>The Tribunate debates proposals. Legislative approval and constitutional review are simplified here.</p>';
+ if(me.i===19&&!c.laws.charter)out+='<p>The US Constitution is in force. Drafting a charter proposes a replacement.</p>';
+ if(d){
+ const [name,,end,,writer,sponsor]=bills[d.k],left=d.due-S.mo;
+ out+='<hr><h3>'+name+' '+(d.mode||'')+'</h3><p>'+(left>0?left+' months to vote':'Ready for vote')+' · Needs '+offices[sponsor][0]+'</p>'+
+ btn('Seek compromise · £35','action(compromise)','',me.cash<35||c.last===S.mo||c.lobby>=50)+'<p>+10 support once per month, up to +50.</p>'+
+ btn('Ratify · £'+end,"action(()=>legalOrder('"+d.k+"'))",'gold',left>0||me.cash<end||!c.staff[sponsor]||votes().some(v=>v.support<(d.k==='charter'?67:51)))+
+ btn('Shelve draft · No refund','action(()=>{delete S.civic.draft;S.civic.lobby=0})')
+ }
+ out+='<hr><h3>Appointments · £'+me.cash+'</h3><div class="grid">'+Object.entries(offices).map(([k,[name,cost]])=>btn(name+(c.staff[k]?' ✓':' · £'+cost),"action(()=>hireOffice('"+k+"'))",'',c.staff[k]||me.cash<cost)).join('')+'</div>';
+ for(const [k,[name,start,end,months,writer,sponsor,desc]] of Object.entries(bills)){
+ if(k==='repeal'&&!c.laws.sedition)continue;
+ out+='<hr><h3>'+name+'</h3><p>'+desc+'</p>';
+ if(c.laws[k]){out+='<small>In force since '+c.laws[k]+(k==='charter'?' · '+c.mode:'')+'</small>';continue}
+ out+='<p>'+offices[writer][0]+' · £'+start+' to draft · '+months+' mo<br>'+offices[sponsor][0]+' · £'+end+' to ratify</p>';
+ if(k==='charter')out+='<p>Representative rule lowers legal grievances monthly. Executive rule adds 15 grievances and 10 stability.</p>';
+ for(const mode of k==='charter'?['Representative','Executive']:[''])out+=btn(mode||'Draft bill',"action(()=>legalOrder('"+k+"','"+mode+"'))",'',!!d||!c.staff[writer]||me.cash<start)
+ }
+ return out
+}
+function civilBattle(){
+ const w=S.civic.war;
+ if(!w||w.last===S.mo||me.army<3||me.cash<12||me.grain<4)return;
+ selected=w.ids[0];launchField(false,false,true)
 }
