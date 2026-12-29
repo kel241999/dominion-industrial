@@ -94,6 +94,7 @@ function budget(n){
  let tax=n===me?S.tax:2,land=sim.own(n.i).length,active=Math.min(n.mills,n.coal);
  let income=-(n===me?(S.civic?.war?.ids.length||0)*(tax+4):0)+tolls(n)+land*tax+active*(5+3*n.steam+2*n.loom+6*n.power)+3*n.roads+18*n.rail+12*n.cars+S.trades.filter(t=>t.includes(n.i)).length*(5+3*n.wire);
  if(S.ties)for(let t of Object.values(S.ties))if((t.a===n.i||t.b===n.i)&&t.deals.commerce>S.day&&!sim.war(t.a,t.b)&&S.N[t.a].alive&&S.N[t.b].alive)income+=4;
+ if(n===me&&S.culture?.show){const s=S.culture.show;income+=attendance(s.i,s.publicity).income}
  let expense=Math.ceil(n.army*.6+n.fleet+n.gun+n.horse+n.school+n.rights+sim.warsOf(n.i).length*4);
  return {income,expense,net:income-expense,active}
 }
@@ -108,7 +109,7 @@ function attack(a,r,plan,outcome,paid=false){
  let power=(a.army+a.gun*2+a.horse+bonus+support(a)+(sea?a.fleet*2:0))*sim.r.r(.76,1.3);
  let defense=(b.army+b.gun*2+b.horse+support(b)+r.fort*3+(sea?b.fleet*2+4:0))*sim.r.r(.76,1.3);
  const advantage=n=>1+.13*n.rifles+.15*n.shell+.18*n.rapid+(sea?0:.35*n.mg)+(sea?.18*n.paddle+.24*n.armor:0);
- power*=advantage(a);defense*=advantage(b);
+ power*=advantage(a)*(a===me&&surveyed(r.id)?1.15:1);defense*=advantage(b);
  let won=outcome??(power>=defense),loss=Math.min(a.army,won?1:3),other=Math.min(b.army,won?3:1);a.army-=loss;b.army-=other;
  if(won){r.owner=r.ctrl=a.i;r.fort=0;a.stab-=2;b.stab-=4;
  if(b.cap===r.id){let next=sim.own(b.i)[0];if(next){b.cap=next.id;b.city=next.nm;}else{b.alive=false;S.wars=S.wars.filter(w=>!w.A.includes(b.i)&&!w.B.includes(b.i));S.trades=S.trades.filter(t=>!t.includes(b.i));for(let n of sim.live())sim.P(n.i,b.i).al=0;log(b.name+' has fallen.')}}}
@@ -128,7 +129,7 @@ function advance(){
  for(const n of sim.live()){
  officeTurn(n);finishWorks(n);
  let b=budget(n),regions=sim.own(n.i),count=k=>regions.filter(r=>r.res===k).length;
- n.cash+=b.net;n.coal=C(n.coal+n.mines*2+count('Coal')-b.active,0,120);n.iron=C(n.iron+n.mines*(1+n.steel)+count('Iron'),0,120);
+ n.cash+=b.net;if(n===me)cultureTurn();n.coal=C(n.coal+n.mines*2+count('Coal')-b.active,0,120);n.iron=C(n.iron+n.mines*(1+n.steel)+count('Iron'),0,120);
  n.grain=C(n.grain+n.farms*(3+2*n.thresher)+count('Grain')-Math.ceil(n.army/4)-Math.ceil(regions.length*.6),0,120);
  n.research+=1+n.school;
  if(n.press&&S.mo%3===0)n.approval=Math.min(100,n.approval+2);
@@ -172,6 +173,7 @@ const advances=[
  ['rail','National railroads',1825,160,1800,55,'steam','+£18 monthly and faster land transport'],
  ['mg','Machine gun corps',1884,320,4500,85,'rapid','Rapid fire for line formations and +35% base land strength'],
  ['phone','Telephone exchanges',1876,210,2500,45,'wire','Direct calls between connected governments · Orders reload 1s faster than telegraph'],
+ ['photo','Photographic studio',1839,45,180,5,'school','Publicity portraits raise attendance 45%. Field surveys available from 1855.'],
  ['cars','Motor car industry',1886,280,3500,65,'steel','+£12 monthly, faster ground travel and +£4 per land route']
 ];
 const durations={wire:12,phone:18,canal:18,rail:24,mg:30,cars:24};
@@ -309,6 +311,7 @@ const bills={
  repeal:['Repeal the sedition act',40,55,2,'delegate','jurist','Ends restrictions on dissent.']
 };
 function civicInit(){
+ S.culture??={fame:0,total:0};
  S.civic??={staff:{},laws:{},race:slaveryLaws[me.i]&&!me.emancipated?28:5,legal:8,tax:0,lobby:0,mode:'Representative'};
 }
 function chambers(){
@@ -510,4 +513,55 @@ function seekTerm(retire){
  if(!o.term||o.due-S.mo>12||o.retire)return;
  if(retire)o.retire=true;
  else if(me.cash>=60&&!o.campaign){me.cash-=60;o.campaign=8}
+}
+
+// Fictional repertoire. Revenue is credited once per month through budget().
+const repertoire=[
+ ['Play','The Minister’s Missing Coat','Capital Players',24,2,430],
+ ['Drama','The Last Ferry Home','Lantern Theatre Company',48,3,560],
+ ['Concert','Songs of the Open Road','Amara Bell · vocalist',40,2,640],
+ ['Recital','The Winter Garden','Émile Renard · violinist',58,3,610],
+ ['Opera','A Crown of Salt','Isabel Costa & the Harbour Orchestra',95,4,760]
+];
+function attendance(i,publicity=false){
+ const audience=repertoire[i][5],c=S.culture;
+ const access=1+Math.min(.2,me.roads*.03)+(me.rail?.25:0)+(me.cars?.15:0);
+ const safety=(sim.atWar(me.i)?.7:1)*(S.civic.war?.45:1)*(.45+me.stab/150);
+ const draw=(1+c.fame/100)*(publicity?1.45:1)*(c.last===i?.7:1);
+ const visitors=Math.round(audience*access*safety*draw);
+ return {visitors,income:Math.floor(visitors/25)}
+}
+function bookShow(i){
+ const c=S.culture,[type,title,artist,fee,months]=repertoire[i];
+ if(c.show||me.cash<fee)return 'Booking unavailable';
+ me.cash-=fee;c.show={i,left:months,paid:fee,visitors:0,gross:0,publicity:false};
+ log(artist+' booked for '+title+' in '+me.city+'.');
+}
+function portraits(){
+ const s=S.culture.show;
+ if(!me.photo||!s||s.publicity||me.cash<10)return;
+ s.publicity=true;s.paid+=10;me.cash-=10;
+ log('Portraits of '+repertoire[s.i][2]+' circulate in illustrated advertisements.')
+}
+function cultureTurn(){
+ const c=S.culture,s=c.show;
+ if(!s)return;
+ const a=attendance(s.i,s.publicity);
+ s.visitors+=a.visitors;s.gross+=a.income;c.total+=a.visitors;
+ if(--s.left)return;
+ const net=s.gross-s.paid;
+ c.last=s.i;c.fame=Math.min(60,c.fame+(net>0?4:1));
+ if(net>0)me.approval=Math.min(100,me.approval+2);
+ c.report=repertoire[s.i][1]+' · '+s.visitors+' visitors · Net '+(net<0?'−':'')+'£'+Math.abs(net);
+ log(c.report);delete c.show
+}
+function photograph(){
+ const r=S.R[selected];
+ if(!me.photo||sim.year()<1855||me.cash<15||r.owner<0||!sim.war(me.i,r.owner)||surveyed(r.id))return 'Survey unavailable';
+ me.cash-=15;S.culture.survey={id:r.id,until:S.mo+12};
+ return 'Field plates prepared · 12 months'
+}
+function surveyed(id){
+ const p=S.culture?.survey;
+ return p&&p.id===id&&p.until>S.mo
 }

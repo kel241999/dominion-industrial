@@ -82,7 +82,8 @@ function render(){
  else if(S.arrived)html='<small>Expedition arrived</small><h2>'+(S.arrived.route!=null?routeName(S.routes[S.arrived.route]):S.R[S.arrived.id].nm)+'</h2><p>Campaign paused. Supplies were paid on departure.</p>'+btn('Command in 3D','arrival(true)','gold')+' '+btn('Auto-resolve','arrival(false)')+' '+btn('Stand down','delete S.arrived;save();render()');
  else if(e)html='<small>Decision required</small><h2>'+e[0]+'</h2><p>'+e[1]+'</p><div class="grid">'+btn(e[2]+'<span>+7 approval · +4 stability</span>','decide(true)','gold',e[0]==='Bread prices rise'?me.grain<8:me.cash<(e[2].includes('15')?15:20))+btn(e[3]+'<span>−3 approval</span>','decide(false)')+'</div>';
  else if(view==='Laws')html=head('Constitution & laws')+civicPanel();
- else if(view==='Cabinet')html=head(me.name)+officePanel(me)+btn((S.civic.war?'Civil war':'Constitution & laws')+' · Unrest '+tension()+'/100',"openView('Laws')",'gold')+lawPanel(me)+'<p>'+me.gov+' · '+me.city+' · '+sim.own(me.i).length+' provinces</p><small>'+(S.goal?'Industrial power achieved':'Campaign objective')+'</small><p>Operate 8 mills, adopt steam power and hold £250 with at least 60% stability. Build an economy or expand by conquest.</p>'+stats({Revenue:'£'+b.income,Expenses:'£'+b.expense,Grain:me.grain,Wars:sim.warsOf(me.i).length+(S.civic.war?1:0)})+'<hr><small>Land tax per province</small><div class="row">'+[1,2,3].map(i=>btn(['Low £1','Normal £2','High £3'][i-1],'S.tax='+i+';save();render()',S.tax===i?'gold':'',i===3&&!!S.civic.laws.tax)).join('')+'</div><p>High taxes lower approval. Low taxes rebuild it. At zero stability or below −£150, your government falls.</p>'+btn('Research',"openView('Research')")+' '+btn('Open industry',"openView('Industry')",'gold');
+ else if(view==='Cabinet')html=head(me.name)+btn('Tourism & performances',"openView('Culture')")+officePanel(me)+btn((S.civic.war?'Civil war':'Constitution & laws')+' · Unrest '+tension()+'/100',"openView('Laws')",'gold')+lawPanel(me)+'<p>'+me.gov+' · '+me.city+' · '+sim.own(me.i).length+' provinces</p><small>'+(S.goal?'Industrial power achieved':'Campaign objective')+'</small><p>Operate 8 mills, adopt steam power and hold £250 with at least 60% stability. Build an economy or expand by conquest.</p>'+stats({Revenue:'£'+b.income,Expenses:'£'+b.expense,Grain:me.grain,Wars:sim.warsOf(me.i).length+(S.civic.war?1:0)})+'<hr><small>Land tax per province</small><div class="row">'+[1,2,3].map(i=>btn(['Low £1','Normal £2','High £3'][i-1],'S.tax='+i+';save();render()',S.tax===i?'gold':'',i===3&&!!S.civic.laws.tax)).join('')+'</div><p>High taxes lower approval. Low taxes rebuild it. At zero stability or below −£150, your government falls.</p>'+btn('Research',"openView('Research')")+' '+btn('Open industry',"openView('Industry')",'gold');
+ else if(view==='Culture')html=head('Tourism & performances')+culturePanel();
  else if(view==='Research')html=researchPage();
  else if(view==='Industry'||view==='Military'){
  let army=view==='Military';
@@ -107,6 +108,7 @@ function render(){
  html+=officePanel(n)+lawPanel(n)+stats({Relations:op,Infantry:n.army,Frigates:n.fleet,Provinces:sim.own(n.i).length})+'<hr>';
  if(sim.war(me.i,n.i))html+='<p>'+(sea?'Overseas landing · Fleet required':'Land frontier')+' · Depart now · '+itinerary(me,r.id,true).time+' mo travel · Costs £12 and 4 grain. You have '+me.army+' infantry and '+me.grain+' grain.</p><div class="grid">'+['March · 3D','March · Auto'].map((t,i)=>btn(t,i?'depart(false)':'depart(true)',i?'':'gold')).join('')+btn('Send peace terms',"relation('peace')")+'</div>';
  else html+='<div class="grid">'+btn('Send envoy · £15',"relation('gift')",'',me.cash<15)+btn('Trade · +25 needed',"relation('trade')",'',op<25||S.trades.some(t=>t.includes(n.i)&&t.includes(me.i)))+btn(p.al?'Allied':'Alliance · +50 needed',"relation('alliance')",'',op<50||p.al)+btn(sim.deal(me.i,n.i,'nap')?'Truce active':'Send declaration',"relation('war')",'',!!sim.deal(me.i,n.i,'nap'))+'</div>'
+ if(me.photo&&sim.war(me.i,n.i))html+=sim.year()<1855?'<p>Field photography opens in 1855.</p>':surveyed(r.id)?'<p>Photographic survey · +15% attack · '+(S.culture.survey.until-S.mo)+' mo left</p>':btn('Photograph defenses · £15','action(photograph)','',me.cash<15)+'<p>+15% attack for 12 months. Replaces your previous survey.</p>';
  html+=correspondence(n)
  }}
  else if(view==='Gazette')html=head('The Gazette')+dispatchList()+S.log.map(x=>'<p>'+x+'</p><hr>').join('');
@@ -236,4 +238,22 @@ function officePanel(n){
  out+='<p>'+details+' Next renewal · '+termDate(o.session)+'</p>';
  }
  return out+'<hr>'
+}
+function culturePanel(){
+ const c=S.culture,s=c.show;
+ let out='<small>'+me.city+' · Performance season</small>'+stats({Visitors:c.total,Reputation:c.fame+'/60',Treasury:'£'+me.cash})+
+ '<p>Transport and reputation draw crowds. War and instability reduce attendance. Repeating the last show draws 30% fewer visitors. Profitable runs earn 2 approval.</p>';
+ if(c.report)out+='<p>Last run · '+c.report+'</p>';
+ if(!me.photo)out+=btn('Photography · Research from 1839',"openView('Research')");
+ if(s){
+ const [type,title,artist]=repertoire[s.i],a=attendance(s.i,s.publicity);
+ out+='<hr><small>'+type+' · '+s.left+' mo left</small><h2>'+title+'</h2><p>'+artist+'</p>'+stats({Visitors:s.visitors,Receipts:'£'+s.gross,Costs:'£'+s.paid})+'<p>Forecast · '+a.visitors+' visitors and £'+a.income+' per month, included in treasury income.</p>';
+ if(me.photo)out+=s.publicity?'<p>Portrait campaign active · +45% attendance</p>':btn('Commission portraits · £10','action(portraits)','gold',me.cash<10)+'<p>+45% attendance for the remaining run.</p>';
+ return out
+ }
+ for(const [i,[type,title,artist,fee,months]] of repertoire.entries()){
+ const a=attendance(i);
+ out+='<hr><small>'+type+' · '+months+' mo</small><h3>'+title+'</h3><p>'+artist+'</p><p>Forecast · '+a.visitors+' visitors/mo · £'+a.income*months+' total receipts before fees</p>'+btn('Book · £'+fee,'action(()=>bookShow('+i+'))','gold',me.cash<fee)
+ }
+ return out
 }

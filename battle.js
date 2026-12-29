@@ -12,7 +12,7 @@ function launchField(drill,sea,civil=false){
  for(let lane=0;lane<3;lane++){
  let count=drill?12:n.army+(civil?0:sim.allies(n.i).length*2)+(sea?n.fleet*2:0)+(side?(trade?(guarded(trade)?6:0):S.R[selected].fort*2):0);
  let max=65+Math.min(170,count*3.5);
- units.push({side,lane,y:side?18:84,hp:max,max,fire:lane*.45+side*.25,flash:0,power:drill?1:C(.65+count*.027,.7,2.3)})
+ units.push({side,lane,y:side?18:84,hp:max,max,fire:lane*.45+side*.25,flash:0,power:drill?1:C(.65+count*.027,.7,2.3)*(!side&&!trade&&!civil&&surveyed(selected)?1.15:1)})
  }}
  let f={civil,drill,sea,units,t:0,lane:1,paused:true,stance:'Advance',cd:0,charge:0,gun:drill?2:a.gun,horse:drill?2:a.horse,target:selected,ours:a.name,theirs:b.name,place:drill?(sea?'Channel exercise':'Training grounds'):trade?routeName(trade):S.R[selected].nm,info:'Select a sector and press Start. Your forces wear blue.'};
  if(civil){me.cash-=12;me.grain-=4}
