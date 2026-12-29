@@ -3,55 +3,91 @@ let scale=1,cx=680,cy=950,W,H,active=false,timer,choice=0,seed='Iron Dawn',layer
 const btn=(label,action,cls='',off=false)=>'<button class="'+cls+'" onclick="'+action+'" '+(off?'disabled':'')+'>'+label+'</button>';
 const stats=o=>'<div class="stats">'+Object.entries(o).map(([k,v])=>'<div><small>'+k+'</small>'+v+'</div>').join('')+'</div>';
 function say(t){notice.textContent=t;clearTimeout(timer);timer=setTimeout(()=>notice.textContent='',4200)}
-function resize(){W=innerWidth;H=innerHeight;let d=Math.min(2,devicePixelRatio);canvas.width=W*d;canvas.height=H*d;ctx.setTransform(d,0,0,d,0,0);draw()}
-function fit(){cx=G.W/2;cy=G.H/2;scale=Math.min(W/G.W,(H-150)/G.H);draw()}
-function focusAt(id){let c=G.land[id];cx=c.x;cy=c.y;scale=Math.max(scale,Math.min(W,H)/520);draw()}
-function home(){selected=me.cap;focusAt(selected);openView('')}
-function zoom(f){scale=C(scale*f,.15,3);draw()}
-function draw(){
- if(field){paintField();return}
- const g=ctx;g.save();g.fillStyle='#112d3b';g.fillRect(0,0,W,H);
- g.translate(W/2,H/2+18);g.scale(scale,scale*tilt());g.translate(-cx,-cy);
- g.strokeStyle='#8baea726';g.lineWidth=1/scale;g.beginPath();for(let i=-3000;i<5000;i+=110){g.moveTo(i,-3000);g.lineTo(i,5000);g.moveTo(-3000,i);g.lineTo(5000,i)}g.stroke();
- function path(p){g.beginPath();for(let [x,y] of p)g.lineTo(x,y)}
- for(let l of G.lanes){let a=G.land[l.a],b=G.land[l.b];g.setLineDash([5,7]);g.beginPath();g.moveTo(a.x,a.y);g.quadraticCurveTo(l.cx,l.cy,b.x,b.y);g.strokeStyle='#b5d3d177';g.stroke();g.setLineDash([])}
- for(let c of G.land){let r=S.R[c.r],n=S.N[r.owner];path(c.poly);g.closePath();g.fillStyle=S.civic.war?.ids.includes(r.id)?'#aa3e39':layer?({Coal:'#677981',Iron:'#c6855e',Grain:'#cebc78'})[r.res]:n?.col||'#dfd6b6';g.fill();g.fillStyle=r.owner===me.i?'#ffe9b51f':'#1b252e48';g.fill();g.strokeStyle='#13272f88';g.lineWidth=.9/scale;g.stroke();
- if(!tilted&&scale>.45)for(let p of c.dec){g.fillStyle='#152e3070';let x=p.x,y=p.y;if(c.terr==='forest'||c.terr==='mount'||c.terr==='hills'){let h=c.terr==='mount'?11:6;path([[x-5,y],[x,y-h],[x+5,y]]);g.fill()}else g.fillRect(x,y,4,1)}
- }
- for(let river of G.rivers){path(river.pts);g.strokeStyle='#a0d6d7a0';g.lineWidth=1.6;g.stroke()}
- for(let c of G.land){for(let {e} of c.ed){let edge=G.edges[e],d=G.cells[edge.a===c.id?edge.b:edge.a];if(!d?.land||S.R[d.r].owner!==S.R[c.r].owner){path(edge.pts);g.strokeStyle='#0c2029';g.lineWidth=1.65/scale;g.stroke()}}}
- if(active){path(G.land[selected].poly);g.closePath();g.strokeStyle='#ffe6a0';g.lineWidth=3/scale;g.stroke()}
- relief(g);if(active)tradeMap(g);
- for(const r of S.R)if(r.owner===-1){
-  const c=G.land[r.id];g.save();g.translate(c.x,c.y);g.scale(1/scale,1/(scale*tilt()));
-  g.fillStyle='#fff2b8';g.strokeStyle='#25312e';g.lineWidth=2;
-  g.beginPath();g.arc(0,scale>.56?-11:0,4,0,Math.PI*2);g.fill();g.stroke();g.restore();
- }
-if(active)drawDispatch(g);g.textAlign='center';g.lineJoin='round';
- if(active&&scale>.56){
-  g.save();g.font='bold 12px Georgia';g.fillStyle='#fff2d2';g.strokeStyle='#112329';g.lineWidth=3;
-  const box=(id,w,h)=>{const c=G.land[id];return {x:c.x*scale,y:c.y*scale*tilt(),w,h}};
-  const used=sim.live().map(n=>box(n.cap,Math.max(70,g.measureText(n.name).width*.65),28));
-  for(const r of [S.R[selected],...S.R]){
-   const b=box(r.id,g.measureText(r.nm).width/2+4,9);
-   if(used.some(a=>Math.abs(a.x-b.x)<a.w+b.w&&Math.abs(a.y-b.y)<a.h+b.h))continue;
-   used.push(b);const c=G.land[r.id];
-   g.save();g.translate(c.x,c.y);g.scale(1/scale,1/(scale*tilt()));
-   g.strokeText(r.nm,0,4);g.fillText(r.nm,0,4);g.restore();
-  }
-  g.restore();
- }
- for(let n of sim.live().sort((a,b)=>(a===me)-(b===me))){let c=G.land[n.cap];g.save();g.translate(c.x,c.y);g.scale(1/scale,1/(scale*tilt()));g.fillStyle=n===me?'#ffd37d':'#f9eed3';g.strokeStyle='#0a1c25';g.lineWidth=3;g.font='bold 16px Georgia';g.strokeText(n===me?'★':'◆',0,4);g.fillText(n===me?'★':'◆',0,4);g.font='bold '+(scale<.4?10:14)+'px Georgia';let label=scale<.4?n.name.split(' ')[0]:n.name;g.strokeText(label,0,-10);g.fillText(label,0,-10);if(scale>.56){g.font='11px system-ui';g.strokeText(n.city,0,20);g.fillText(n.city,0,20)}g.restore()}
- g.restore()
+function showGround(show){
+ if(atlasCache?.sheet?.style)atlasCache.sheet.style.display=show?'block':'none'
 }
-let drag=null;
-canvas.onpointerdown=e=>{if(!active||field)return;canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,cx,cy]};
-canvas.onpointermove=e=>{if(!drag)return;cx=drag[2]-(e.clientX-drag[0])/scale;cy=drag[3]-(e.clientY-drag[1])/(scale*tilt());draw()};
-canvas.onpointercancel=()=>drag=null;
-canvas.onpointerup=e=>{if(!drag)return;let tap=Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<7;drag=null;if(!tap)return;
-let c=G.land.find(c=>D.inPoly(c.poly,cx+(e.clientX-W/2)/scale,cy+(e.clientY-H/2-18)/(scale*tilt())));
-if(c){selected=c.r;openView('Province')}else openView('')};
-canvas.onwheel=e=>!field&&zoom(e.deltaY>0?.85:1.18);
+function backing(fighting=!!field){
+ const d=Math.min(fighting?2:1.5,devicePixelRatio),w=Math.round(W*d),h=Math.round(H*d);
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+ ctx.setTransform(d,0,0,d,0,0)
+}
+function resize(){cancelMap();W=innerWidth;H=innerHeight;backing();draw()}
+function fit(){cancelMap();cx=G.W/2;cy=G.H/2;scale=Math.min(W/G.W,(H-150)/(G.H*tilt()));draw()}
+function focusAt(id){cancelMap();let c=G.land[id];cx=c.x;cy=c.y;scale=Math.max(scale,Math.min(W,H)/520);draw()}
+function home(){selected=me.cap;focusAt(selected);openView('')}
+function zoom(f){cancelMap();anchorZoom(scale*f,W/2,H/2+18);draw()}
+function draw(sliding=false){
+ if(field){paintField();return}
+ ctx.clearRect(0,0,W,H);
+ ctx.save();ctx.translate(W/2,H/2+18);ctx.scale(scale,scale*tilt());ctx.translate(-cx,-cy);
+ drawAtlas(ctx,sliding);ctx.restore()
+}
+function slideMap(){draw(true)}
+let drag=null,mapFrame=0,velocity=null;
+const fingers=new Map();
+function clampCamera(){
+ cx=C(cx,0,G.W);cy=C(cy,0,G.H)
+}
+function queueMap(){
+ if(!mapFrame)mapFrame=requestAnimationFrame(mapStep)
+}
+function mapStep(now){
+ mapFrame=0;
+ if(!active||field){cancelMap();return}
+ if(velocity){
+ const dt=C(now-velocity.last,0,32);velocity.last=now;
+ cx-=dt*velocity.x/scale;cy-=dt*velocity.y/(scale*tilt());clampCamera();
+ const friction=Math.exp(-dt/175);velocity.x*=friction;velocity.y*=friction;
+ if(Math.hypot(velocity.x,velocity.y)<.025)velocity=null;
+ else queueMap()
+ }
+ slideMap();
+
+
+}
+function cancelMap(){
+ if(mapFrame)cancelAnimationFrame(mapFrame);
+ mapFrame=0;velocity=drag=null;fingers.clear()
+}
+function gesture(){
+ const [a,b]=fingers.values();
+ return b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(10,Math.hypot(a.x-b.x,a.y-b.y))}:{...a,d:0}
+}
+function anchorZoom(next,x,y){
+ const old=scale;scale=C(next,Math.min(.15,W/G.W),3.6);
+ cx+=(x-W/2)*(1/old-1/scale);cy+=(y-H/2-18)*(1/old-1/scale)/tilt();clampCamera()
+}
+canvas.onpointerdown=e=>{
+ if(!active||field||fingers.size>=2)return;
+ velocity=null;canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ const p=gesture();drag={...p,start:p,t:e.timeStamp,tap:!p.d,vx:0,vy:0}
+};
+canvas.onpointermove=e=>{
+ if(!drag||!fingers.has(e.pointerId))return;
+ fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ const p=gesture(),dx=p.x-drag.x,dy=p.y-drag.y,dt=Math.max(4,e.timeStamp-drag.t);
+ if(drag.tap&&Math.hypot(p.x-drag.start.x,p.y-drag.start.y)<6)return;
+ drag.tap=false;
+ if(p.d)anchorZoom(scale*p.d/drag.d,drag.x,drag.y);
+ cx-=dx/scale;cy-=dy/(scale*tilt());clampCamera();
+ Object.assign(drag,p,{vx:.6*drag.vx+.4*dx/dt,vy:.6*drag.vy+.4*dy/dt,t:e.timeStamp});queueMap()
+};
+canvas.onpointercancel=()=>{cancelMap();draw()};
+canvas.onpointerup=e=>{
+ if(!drag||!fingers.delete(e.pointerId))return;
+ if(fingers.size){const p=gesture();drag={...p,start:p,t:e.timeStamp,tap:false,vx:0,vy:0};return}
+ const d=drag;drag=null;
+ if(!d.tap){
+ if(e.timeStamp-d.t<75)velocity={x:C(d.vx,-2,2),y:C(d.vy,-2,2),last:e.timeStamp};
+ queueMap();return
+ }
+ const c=G.land.find(c=>D.inPoly(c.poly,cx+(e.clientX-W/2)/scale,cy+(e.clientY-H/2-18)/(scale*tilt())));
+ if(c){selected=c.r;openView('Province')}else openView('')
+};
+canvas.onwheel=e=>{
+ if(!active||field)return;
+ e.preventDefault();velocity=null;anchorZoom(scale*Math.exp(-C(e.deltaY,-150,150)*.0018),e.clientX,e.clientY);queueMap()
+};
 function title(){
  let saved;try{saved=JSON.parse(localStorage.getItem(key))}catch{}
  start.innerHTML=frontPage(saved)
@@ -69,7 +105,7 @@ function build(j){action(()=>buy(me,j)?projects[j][1]+' commissioned.':'Check tr
 function relation(k){action(()=>sendOrder(me,S.N[S.R[selected].owner],k))}
 function depart(manual){action(()=>sendOrder(me,S.N[S.R[selected].owner],'march',selected,manual))}
 function decide(yes){action(()=>{let e=S.events.shift();if(yes){if(e===undefined)return;let bread=e[0]==='Bread prices rise';if(bread)me.grain-=8;else me.cash-=e[2].includes('15')?15:20;me.approval=C(me.approval+7,0,100);me.stab=C(me.stab+4,0,100);if(e[0]==='The age of rail')me.research+=20;if(e[0]==='Haitian independence'&&me.i!==9)sim.op(9,me.i,40)}else me.approval=C(me.approval-3,0,100);log(e[0]+' — '+e[yes?2:3]);view='Cabinet'})}
-function exitGame(){stop();save();active=false;start.hidden=false;hud.hidden=nav.parentElement.hidden=document.querySelector('.tools').hidden=true;panel.innerHTML='';notice.textContent='';layer=false;title();fit()}
+function exitGame(){cancelMap();stop();save();active=false;start.hidden=false;hud.hidden=nav.parentElement.hidden=document.querySelector('.tools').hidden=true;panel.innerHTML='';notice.textContent='';layer=false;title();fit()}
 function render(){
  draw();if(!active)return;
  let b=budget(me),r=S.R[selected],n=sim.n(r.owner),e=S.events[0];
@@ -119,7 +155,7 @@ function render(){
  html+=correspondence(n)
  }}
  else if(view==='Gazette')html=head('The Gazette')+dispatchList()+S.log.map(x=>'<p>'+x+'</p><hr>').join('');
- else if(view==='Menu')html=head('Dominion · Industrial')+'<p>'+S.seed+' · Autosaves on this device after each turn or order. Use the official link in the same browser to continue.</p><div class="grid">'+btn('Save now',"if(save())say('Campaign saved')")+btn(layer?'Political map':'Resource map','layer=!layer;openView(\'\')')+btn('Export campaign','exportGame()')+btn('Return to title','exitGame()')+'</div><p>Drag to move, + / − to zoom, ⌂ for home and ◎ for the full atlas. The resource map shows amber grain, slate coal and copper iron.</p>';
+ else if(view==='Menu')html=head('Dominion · Industrial')+'<p>'+S.seed+' · Autosaves on this device after each turn or order. Use the official link in the same browser to continue.</p><div class="grid">'+btn('Save now',"if(save())say('Campaign saved')")+btn(layer?'Political map':'Resource map','layer=!layer;openView(\'\')')+btn('Export campaign','exportGame()')+btn('Return to title','exitGame()')+'</div><p>Drag to glide, pinch or use + / − to zoom, ⌂ for home and ◎ for the full atlas. The resource map shows amber grain, slate coal and copper iron.</p>';
  panel.innerHTML=html
 }
 function exportGame(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(sim.save())],{type:'application/json'}));a.download='Industrial-'+sim.year()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}

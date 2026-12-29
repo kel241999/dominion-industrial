@@ -21,7 +21,7 @@ function launchField(drill,sea,civil=false){
  if(!drill){S.field=f;save()}enterField(f)
 }
 function enterField(f){
- stop();drag=null;field=f;if(!f.kit)setupTeams(f,me,S.N[S.R[f.target].owner]);f.paused=true;fx=[];lastTime=0;barTime=0;
+ stop();cancelMap();showGround(false);field=f;if(!f.kit)setupTeams(f,me,S.N[S.R[f.target].owner]);f.paused=true;fx=[];lastTime=0;barTime=0;
  hud.hidden=nav.parentElement.hidden=start.hidden=document.querySelector('.tools').hidden=true;panel.innerHTML='';notice.textContent='';$('command').hidden=false;
  fieldUI();paintField();cancelAnimationFrame(frameId);frameId=requestAnimationFrame(fieldFrame)
 }
@@ -84,7 +84,7 @@ function finishField(won){
  if(!f.drill){delete S.arrived;delete S.field;save()}fieldUI()
 }
 function leaveField(){
- let f=field;cancelAnimationFrame(frameId);field=null;$('command').hidden=true;$('command').innerHTML='';
+ let f=field;cancelAnimationFrame(frameId);field=null;backing(false);$("command").hidden=true;$('command').innerHTML='';
  if(f.drill){title();start.hidden=false;draw()}else{delete S.field;save();selected=f.target;hud.hidden=nav.parentElement.hidden=document.querySelector('.tools').hidden=false;focusAt(selected);openView(f.civil?'Laws':'Province')}
 }
 function paintField(){
