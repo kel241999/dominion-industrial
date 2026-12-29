@@ -14,10 +14,11 @@ function launchField(drill,sea){
  units.push({side,lane,y:side?18:84,hp:max,max,fire:lane*.45+side*.25,flash:0,power:drill?1:C(.65+count*.027,.7,2.3)})
  }}
  let f={drill,sea,units,t:0,lane:1,paused:true,stance:'Advance',cd:0,charge:0,gun:drill?2:a.gun,horse:drill?2:a.horse,target:selected,ours:a.name,theirs:b.name,place:drill?(sea?'Channel exercise':'Training grounds'):S.R[selected].nm,info:'Select a sector and press Start. Your forces wear blue.'};
+ setupTeams(f,a,b);
  if(!drill){S.field=f;save()}enterField(f)
 }
 function enterField(f){
- stop();drag=null;field=f;f.paused=true;fx=[];lastTime=0;barTime=0;
+ stop();drag=null;field=f;if(!f.kit)setupTeams(f,me,S.N[S.R[f.target].owner]);f.paused=true;fx=[];lastTime=0;barTime=0;
  hud.hidden=nav.parentElement.hidden=start.hidden=document.querySelector('.tools').hidden=true;panel.innerHTML='';notice.textContent='';$('command').hidden=false;
  fieldUI();paintField();cancelAnimationFrame(frameId);frameId=requestAnimationFrame(fieldFrame)
 }
@@ -27,45 +28,50 @@ function fieldUI(){
  const cmd=$('command');
  if(f.done){cmd.innerHTML='<div class="report"><small>'+f.place+'</small><h2>'+(f.won?'Victory':'Withdrawal')+'</h2><p>'+f.done+'</p>'+btn(f.drill?'Return to title':'Return to campaign','leaveField()','gold')+'</div>';return}
  let a=strength(0),b=strength(1);
- cmd.innerHTML='<div class="top"><small>'+f.place+' · '+(f.sea?'Naval engagement':'Field battle')+'</small><div class="row"><strong style="color:#97d4ff">'+f.ours+' '+a+'%</strong><strong style="color:#ffac8f">'+f.theirs+' '+b+'%</strong></div><div class="bars"><div><i style="background:#75c9ff;width:'+a+'%"></i></div><div><i style="background:#e87c5c;width:'+b+'%"></i></div></div></div><div class="bottom"><div class="row">'+['Left','Center','Right'].map((n,i)=>btn(n,'sector('+i+')',i===f.lane?'active':'',!f.units[i].hp)).join('')+'</div><p>'+f.info+'</p><div class="row">'+btn(f.paused?(f.t?'Resume':'Start'):'Pause','pauseField()','gold')+btn(f.stance==='Advance'?'Hold line':'Advance','stance()')+btn(f.sea?'Broadside':'Barrage','special(0)','',!!f.cd||!f.gun||f.paused)+btn(f.sea?'Close in':'Charge','special(1)','',!!f.cd||(!f.sea&&!f.horse)||f.paused)+'</div><div class="row"><small id="clock"></small>'+((f.drill&&!f.t)?btn(f.sea?'Land drill':'Naval drill','practice('+!f.sea+')'):'')+btn(f.drill?'Exit drill':f.t?'Retreat':'Cancel','withdraw()')+'</div></div>';clock()
+ cmd.innerHTML='<div class="top"><small>'+f.place+' · '+(f.sea?'Naval engagement':'Field battle')+'</small><div class="row"><strong style="color:#97d4ff">'+f.ours+' '+a+'%</strong><strong style="color:#ffac8f">'+f.theirs+' '+b+'%</strong></div><div class="bars"><div><i style="background:#75c9ff;width:'+a+'%"></i></div><div><i style="background:#e87c5c;width:'+b+'%"></i></div></div></div><div class="bottom"><div class="row">'+['Left','Center','Right'].map((n,i)=>btn(n,'sector('+i+')',i===f.lane?'active':'',!wing(i))).join('')+'</div><p>'+f.info+'</p><div class="row">'+btn(f.paused?(f.t?'Resume':'Start'):'Pause','pauseField()','gold')+btn(f.stance==='Advance'?'Hold line':'Advance','stance()')+btn(f.sea?'Broadside':f.kit[0].shell?'Howitzer':'Cannon','special(0)','',!!f.cd||!f.gun||f.paused)+btn(f.sea?'Close in':'Charge','special(1)','',!!f.cd||(!f.sea&&!f.horse)||f.paused)+'</div><div class="row"><small id="clock"></small>'+((f.drill&&!f.t)?btn(f.sea?'Land drill':'Naval drill','practice('+!f.sea+')'):'')+btn(f.drill?'Exit drill':f.t?'Retreat':'Cancel','withdraw()')+'</div></div>';clock()
 }
 function clock(){let f=field;if($('clock'))$('clock').textContent=Math.ceil(90-f.t)+'s · '+f.stance+(f.cd?' · reload '+Math.ceil(f.cd)+'s':'')}
-function pauseField(){field.paused=!field.paused;field.info=field.paused?'Orders paused.':'Gold marks your selected sector. Break the red formations.';fieldUI()}
+function pauseField(){field.paused=!field.paused;field.info=field.paused?'Orders paused.':'Gold marks your sector. ◆ means a squad has cover.';fieldUI()}
 function sector(i){field.lane=i;fieldUI();paintField()}
 function stance(){let f=field;f.stance=f.stance==='Advance'?'Hold':'Advance';f.info=f.stance==='Hold'?'Holding ground reduces incoming fire.':'Your line advances into firing range.';fieldUI()}
-function target(u){return field.units.filter(v=>v.side!==u.side&&v.hp>0).sort((a,b)=>Math.abs(a.lane-u.lane)-Math.abs(b.lane-u.lane))[0]}
+function target(u){if(!field.sea)return enemy(u);return field.units.filter(v=>v.side!==u.side&&v.hp>0).sort((a,b)=>Math.abs(a.lane-u.lane)-Math.abs(b.lane-u.lane))[0]}
 function strike(u,v,d,heavy=false){
+ if(!field.sea){
+ v.sup=Math.min(65,v.sup+(heavy?42:13));
+ if(heavy){let p=coverAt(v);if(p)p.hp=Math.max(0,p.hp-55);for(let t of field.units)if(t!==v&&t.side===v.side&&distance(t,v)<10)t.hp=Math.max(0,t.hp-d*.32)}
+ }
  v.hp=Math.max(0,v.hp-d);u.flash=.28;
- fx.push({x:(u.lane-1)*28,y:u.y,X:(v.lane-1)*28,Y:v.y,t:0,heavy})
+ fx.push({x:u.x??(u.lane-1)*28,y:u.y,X:v.x??(v.lane-1)*28,Y:v.y,t:0,heavy})
 }
+function wing(i){return field.units.find(u=>!u.side&&u.lane===i&&u.hp)}
 function special(k){
- let f=field,u=f.units[f.lane];if(f.paused||f.cd||!u.hp)return;
+ let f=field,u=wing(f.lane);if(f.paused||f.cd||!u)return;
  let v=target(u);if(!v)return;
- if(k&&Math.abs(u.y-v.y)>38){f.info='Move closer before committing a charge.';fieldUI();return}
- f.cd=k?8:11;strike(u,v,k?23+Math.min(14,f.horse*3):19+Math.min(18,f.gun*4),true);
+ if(k&&(f.sea?Math.abs(u.y-v.y):distance(u,v))>38){f.info='Move closer before committing a charge.';fieldUI();return}
+ f.cd=(k?8:11)-(f.kit[0].wire?2:0)-(f.kit[0].rapid?2:0);strike(u,v,k?23+Math.min(14,f.horse*3):19+Math.min(18,f.gun*4)+(f.kit[0].shell?9:0),true);
  if(k)u.y=Math.max(v.y+7,u.y-10);
  f.info=k?'Close assault committed.':'Heavy fire on the selected sector.';fieldUI()
 }
 function fieldStep(dt){
  let f=field;f.t+=dt;f.cd=Math.max(0,f.cd-dt);
- for(let u of f.units){
+ if(!f.sea)squadStep(f,dt);else for(let u of f.units){
  if(!u.hp)continue;let v=target(u);if(!v)break;
  u.flash=Math.max(0,u.flash-dt);u.fire-=dt;
  let dist=Math.abs(u.y-v.y),focus=!u.side&&u.lane===f.lane;
  if(dist>(f.sea?37:18)&&(u.side||f.stance==='Advance'))u.y+=(u.side?1:-1)*dt*(focus?3.7:2.8);
  if(dist<=(f.sea?50:31)&&u.fire<=0){
  u.fire=2.1+.24*u.lane+(u.side?.15:0);
- strike(u,v,(4+u.hp/u.max*3)*u.power*(focus?1.32:1)*(u.side&&f.stance==='Hold'?.78:1))
+ strike(u,v,(4+u.hp/u.max*3)*u.power*(f.kit[u.side].boat?1.18:1)*(f.kit[v.side].iron?.72:1)*(focus?1.32:1)*(u.side&&f.stance==='Hold'?.78:1))
  }}
  for(let x of fx)x.t+=dt;fx=fx.filter(x=>x.t<1.45);
- if(!f.units[f.lane].hp){let next=f.units.find(u=>!u.side&&u.hp);if(next)f.lane=next.lane}
+ if(!wing(f.lane)){let next=f.units.find(u=>!u.side&&u.hp);if(next)f.lane=next.lane}
  let a=strength(0),b=strength(1);
  if(a<=10||b<=10||f.t>=90)finishField(a>b)
 }
 function fieldFrame(now){
  if(!field||field.done)return;
  let dt=Math.min(.08,(now-lastTime)/1000);
- if(dt>=.032){lastTime=now;if(!field.paused){fieldStep(dt);paintField();if(now-barTime>450){barTime=now;fieldUI();if(!field.drill&&!field.done&&Math.floor(field.t)%5===0)save()}}}
+ if(dt>=.032){lastTime=now;if(!field.paused){fieldStep(dt);paintField();if(now-barTime>450){barTime=now;fieldUI();if(!field.drill&&!field.done&&field.t>=(field.saveAt||0)){field.saveAt=field.t+5;save()}}}}
  frameId=requestAnimationFrame(fieldFrame)
 }
 function withdraw(){if(field.drill||!field.t)leaveField();else{field.paused=true;if(confirm('Withdraw and accept a campaign defeat?'))finishField(false);else fieldUI()}}
@@ -90,29 +96,30 @@ function paintField(){
  for(let k=0;k<12;k++){let x=rnd.r(-110,110),v=rnd.r(y,y+5);m.line(f.sea?'#95c6ca7a':'#e4cc8366',1,[x,v,0],[x+3,v,0])}
  }
  if(!f.sea){
- m.poly('#bdab77',[-6,0,0],[2,0,0],[12,120,0],[1,120,0]);
+ countryScene(m,f);
  for(let j=0;j<28;j++){let x=rnd.r(-95,95),y=rnd.r(0,11);m.tree(x,y,rnd.r(.5,1.3))}
  for(let i=-2;i<=2;i++){let x=55+i*7;m.box(x,16,0,7,6,6,'#d8bf86','#d4b587');m.peak(x,16,6,5,4,'#b95d39','#824330','#b16045')}
  for(let j=0;j<20;j++)m.tree((j%2?1:-1)*rnd.r(48,79),j*5,.7)
  }
  for(let u of [...f.units].sort((a,b)=>a.y-b.y)){
  if(!u.hp)continue;
- let x=(u.lane-1)*28,y=u.y,c=u.side?'#d94a33':'#266ec1',front=u.side?'#922b20':'#153d80',dir=u.side?1:-1;
+ let x=u.x??(u.lane-1)*28,y=u.y,c=u.side?'#d94a33':'#266ec1',front=u.side?'#922b20':'#153d80',dir=u.side?1:-1;
  if(!u.side&&u.lane===f.lane)m.line('#ffdb70',3,[x-11,y+6,0],[x+11,y+6,0]);
- if(f.sea){m.ship(x,y,1.22,c);if(u.hp>u.max*.55)m.ship(x-7,y+5,.63,c)}
+ if(f.sea){if(f.kit[u.side].iron){m.box(x,y,0,19,6,4,'#8b9b9f','#333e44');m.box(x,y,4,8,4,3,'#657176','#49555b');m.box(x-2,y,7,2,2,7,'#363636','#464645');m.flag(x+5,y,4,c,10)}else m.ship(x,y,1.22,c);if(u.hp>u.max*.55)m.ship(x-7,y+5,.63,c)}
  else{
- for(let j=0;j<Math.ceil(12*u.hp/u.max);j++){
- let a=x+(j%6-2.5)*3.1,b=y+Math.floor(j/6)*3.5;
+ for(let j=0;j<Math.ceil(u.size*u.hp/u.max);j++){
+ let a=x+(u.team?slots[j][1]*.38:(j%6-2.5)*3.1),b=y+(u.team?slots[j][0]*.31*dir:Math.floor(j/6)*3.5);
  m.box(a,b,0,1.25,1,1.7,'#37342a','#353231');m.box(a,b,1.7,1.9,1.25,2,c,front);
  m.box(a,b,3.7,1.2,1.1,1,'#f5cf9b','#cf9966');m.box(a,b,4.7,1.65,1.4,1.4,'#47433c','#26242b');
  m.line('#f7e3af',1,[a-.7,b+.7,3.6],[a+.7,b+.7,1.8]);m.line('#352a20',1.4,[a+1,b,2],[a+1,b+dir*4,4]);
  if(u.flash>.15)m.box(a+1,b+dir*4,4,1.5,1.5,1.6,'#ffffae','#ff9917')
  }
- m.flag(x-10,y,0,c,11);
- if(u.lane===1){m.box(x+9,y+5,0,4,3,2,'#5f4932');m.box(x+9,y+5+dir,2,2,7,1.5,'#343b40','#292d2e')}
- else{let a=x+10,b=y+4;for(let k of [-1,1])m.box(a+k,b,0,.7,1,3,'#543b29','#422a1d');m.box(a,b,2,3,5,2,'#875735','#61412d');m.box(a,b+dir*2,3,2,2,2.6,'#976643','#69402a');m.box(a,b,4,2,2,3,c,front);m.box(a,b,7,1.6,1.6,1.4,'#25242b','#24242a')}
+ if(!u.team)m.flag(x-10,y,0,c,11);
+ if(!u.team&&u.lane===1&&f.kit[u.side].guns){m.box(x+9,y+5,0,4,3,2,'#5f4932');m.box(x+9,y+5+dir,2,2,f.kit[u.side].rapid?10:7,1.5,f.kit[u.side].shell?'#b58e48':'#343b40','#292d2e');for(let dx of [-2,2])m.box(x+9+dx,y+5,0,1,3,3,'#a87c49','#473829')}
+ else if(!u.team&&u.lane!==1&&f.kit[u.side].horse){let a=x+10,b=y+4;for(let k of [-1,1])m.box(a+k,b,0,.7,1,3,'#543b29','#422a1d');m.box(a,b,2,3,5,2,'#875735','#61412d');m.box(a,b+dir*2,3,2,2,2.6,'#976643','#69402a');m.box(a,b,4,2,2,3,c,front);m.box(a,b,7,1.6,1.6,1.4,'#25242b','#24242a')}
  }
- let [px,py]=project(x,y,f.sea?22:14);g.fillStyle='#142634';g.fillRect(px-22,py,44,5);g.fillStyle=u.side?'#ff8360':'#80cfff';g.fillRect(px-21,py+1,42*u.hp/u.max,3)
+ let [px,py]=project(x,y,f.sea?22:u.team?10:14);
+ if(u.team){g.fillStyle='#101f27dc';g.fillRect(px-13,py-10,26,14);g.fillStyle=u.side?'#ff9976':'#99dbff';g.font='bold 11px system-ui';g.textAlign='center';g.fillText(Math.ceil(u.size*u.hp/u.max)+(coverAt(u)?' ◆':''),px,py+1);continue}g.fillStyle='#142634';g.fillRect(px-22,py,44,5);g.fillStyle=u.side?'#ff8360':'#80cfff';g.fillRect(px-21,py+1,42*u.hp/u.max,3)
  }
  for(let p of fx){
  let k=Math.min(1,p.t/.5),[x,y]=project(D.lerp(p.x,p.X,k),D.lerp(p.y,p.Y,k),3+Math.sin(k*Math.PI)*(p.heavy?16:4));

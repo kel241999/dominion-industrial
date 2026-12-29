@@ -22,7 +22,7 @@ const powers=[
 ['United States','Philadelphia','Federal republic','Growing ports and inland settlement',2,9,4]];
 const key='dominion.industrial.1800.v1', C=D.clamp;
 let sim,S,G,me,selected,view='',running=null;
-function bind(s){sim=s;S=s.S;G=s.G;me=s.me;selected=me.cap}
+function bind(s){s.S.N.forEach(modernize);sim=s;S=s.S;G=s.G;me=s.me;selected=me.cap}
 function newWorld(i,seed='Iron Dawn'){
  const s=D.newGame({seed,shape:10,me:-1}),a=s.S;
  a.me={n:i};a.tax=2;a.mo=0;a.events=[];a.log=[];a.trades=[];a.goal=false;
@@ -39,17 +39,17 @@ function log(t){S.log.unshift(sim.date()+' • '+t);S.log.length=Math.min(60,S.l
 function save(){try{localStorage.setItem(key,JSON.stringify(sim.save()));return true}catch{say('Storage unavailable. Export your campaign in Menu.');return false}}
 function resume(a){if(!a||a.y0!==1800||!a.log||a.N.length!==20)throw Error('Wrong campaign');bind(new D.Sim(a))}
 const projects=[
- ['mills','Textile mill',45,'+5 revenue when supplied'],['mines','Mine & foundry',35,'+2 coal and +1 iron / month'],['farms','Grain estate',30,'+3 grain / month'],['roads','Turnpike',40,'+3 monthly tolls'],['army','Line infantry',22,'+3 regiments · 2 iron'],['horse','Cavalry',35,'+1 mounted brigade'],['gun','Artillery',40,'+1 battery · 4 iron'],['fleet','Frigate',38,'+1 ship · 3 iron'],['school','Academy',50,'+1 research / month'],['steam','Steam power',70,'+3 per working mill · 12 research'],['rail','Railway',90,'+10 revenue · 1825 · 20 research'],['rights','Factory inspection',28,'+8 approval · +5 stability']];
+ ['mills','Textile mill',45,'+5 revenue when supplied'],['mines','Mine & foundry',35,'+2 coal and +1 iron / month'],['farms','Grain estate',30,'+3 grain / month'],['roads','Turnpike',40,'+3 monthly tolls'],['army','Line infantry',22,'+3 regiments · 2 iron'],['horse','Cavalry',35,'+1 mounted brigade'],['gun','Field cannon',40,'+1 battery · 4 iron'],['fleet','Frigate',38,'+1 ship · 3 iron'],['school','Academy',50,'+1 research / month'],['steam','Steam power',70,'+3 per working mill · 12 research'],['rail','Railway',90,'+10 revenue · Steam · 1825 · 20 research'],['rights','Factory inspection',28,'+8 approval · +5 stability']];
 function buy(n,j){
  let [k,,cost]=projects[j],iron=({gun:4,army:2,fleet:3})[k]||0,points=({steam:12,rail:20})[k]||0;
- if(n.cash<cost||n.iron<iron||n.research<points||k==='rail'&&sim.year()<1825||k==='steam'&&n.steam)return false;
+ if(n.cash<cost||n.iron<iron||n.research<points||k==='rail'&&(!n.steam||sim.year()<1825)||k==='steam'&&n.steam)return false;
  n.cash-=cost;n.iron-=iron;n.research-=points;n[k]+=k==='army'?3:1;
  if(k==='rights'){n.approval=Math.min(100,n.approval+8);n.stab=Math.min(100,n.stab+5)}
  return true
 }
 function budget(n){
  let tax=n===me?S.tax:2,land=sim.own(n.i).length,active=Math.min(n.mills,n.coal);
- let income=land*tax+active*(5+3*n.steam)+3*n.roads+10*n.rail+S.trades.filter(t=>t.includes(n.i)).length*5;
+ let income=land*tax+active*(5+3*n.steam+2*n.loom+6*n.power)+3*n.roads+10*n.rail+S.trades.filter(t=>t.includes(n.i)).length*(5+3*n.wire);
  let expense=Math.ceil(n.army*.6+n.fleet+n.gun+n.horse+n.school+n.rights+sim.warsOf(n.i).length*4);
  return {income,expense,net:income-expense,active}
 }
@@ -63,6 +63,8 @@ function attack(a,r,plan,outcome){
  const support=n=>sim.allies(n.i).reduce((v,i)=>v+(sim.n(i).alive?2:0),0);
  let power=(a.army+a.gun*2+a.horse+bonus+support(a)+(sea?a.fleet*2:0))*sim.r.r(.76,1.3);
  let defense=(b.army+b.gun*2+b.horse+support(b)+r.fort*3+(sea?b.fleet*2+4:0))*sim.r.r(.76,1.3);
+ const advantage=n=>1+.13*n.rifles+.15*n.shell+.18*n.rapid+(sea?.18*n.paddle+.24*n.armor:0);
+ power*=advantage(a);defense*=advantage(b);
  let won=outcome??(power>=defense),loss=Math.min(a.army,won?1:3),other=Math.min(b.army,won?3:1);a.army-=loss;b.army-=other;
  if(won){r.owner=r.ctrl=a.i;r.fort=0;a.stab-=2;b.stab-=4;
  if(b.cap===r.id){let next=sim.own(b.i)[0];if(next)b.cap=next.id;else{b.alive=false;S.wars=S.wars.filter(w=>!w.A.includes(b.i)&&!w.B.includes(b.i));S.trades=S.trades.filter(t=>!t.includes(b.i));for(let n of sim.live())sim.P(n.i,b.i).al=0;log(b.name+' has fallen.')}}}
@@ -81,9 +83,11 @@ function advance(){
  S.day+=30;S.mo++;
  for(const n of sim.live()){
  let b=budget(n),regions=sim.own(n.i),count=k=>regions.filter(r=>r.res===k).length;
- n.cash+=b.net;n.coal=C(n.coal+n.mines*2+count('Coal')-b.active,0,120);n.iron=C(n.iron+n.mines+count('Iron'),0,120);
- n.grain=C(n.grain+n.farms*3+count('Grain')-Math.ceil(n.army/4)-Math.ceil(regions.length*.6),0,120);
+ n.cash+=b.net;n.coal=C(n.coal+n.mines*2+count('Coal')-b.active,0,120);n.iron=C(n.iron+n.mines*(1+n.steel)+count('Iron'),0,120);
+ n.grain=C(n.grain+n.farms*(3+2*n.thresher)+count('Grain')-Math.ceil(n.army/4)-Math.ceil(regions.length*.6),0,120);
  n.research+=1+n.school;
+ if(n.press&&S.mo%3===0)n.approval=Math.min(100,n.approval+2);
+ if(n!==me&&S.mo%3===0)industryAI(n);
  let fatigue=sim.atWar(n.i)?1:0,tax=n===me?S.tax:2;
  n.approval=C(n.approval+(2-tax)*2+(n.grain?0:-5)+(n.cash<0?-4:0)-fatigue+(n.approval<62?1:0),0,100);
  n.stab=C(n.stab+(n.approval<40?-3:n.approval>65?1:0)+(n.cash<0?-2:0),0,100);
@@ -101,4 +105,44 @@ function advance(){
  else if(S.mo%9===0)S.events.push(sim.r.pick([events[2],events[12]]));
  if(!me.alive||me.stab<=0||me.cash< -150)S.over='Your government has fallen.';
  if(!S.goal&&budget(me).active>=8&&me.steam&&me.stab>=60&&me.cash>=250){S.goal=true;log('Industrial power achieved. Your campaign continues.')}
+}
+
+// Dates are scenario balance gates. Completing a blueprint still requires a build.
+const advances=[
+ ['aid','Field hospitals',1800,5,35,2,'school','Wounded squads withdraw once to recover'],
+ ['press','Printed gazette',1800,6,40,1,'school','Restore approval quarterly'],
+ ['loom','Power looms',1800,10,60,4,'mills','+2 per operating mill'],
+ ['shell','Howitzer batteries',1800,12,75,6,'gun','Stronger barrages and siege attacks'],
+ ['paddle','Steam frigates',1810,24,95,8,'steam','+18% naval firepower'],
+ ['thresher','Mechanical harvesting',1815,18,65,4,'loom','+2 grain per farm'],
+ ['rifles','Rifled muskets',1820,30,100,8,'school','Longer range and faster volleys'],
+ ['wire','Telegraph network',1835,42,100,6,'rail','Orders reload 2s faster · +£3 per trade'],
+ ['steel','Steelworks',1855,55,150,10,'steam','Double foundry iron production'],
+ ['armor','Ironclads',1859,60,165,15,'steel','Reduce incoming naval damage 28%'],
+ ['rapid','Breech-loading guns',1860,70,175,12,'shell','Faster fire and battery reload'],
+ ['power','Electric works',1880,90,210,15,'wire','+£6 per operating mill']
+];
+function modernize(n){n.plans??={};for(let [k] of advances)n[k]??=0}
+function missing(n,i){
+ const [k,,year,pts,cost,iron,pre]=advances[i];
+ if(n[k])return 'In service';
+ if(sim.year()<year)return 'Opens in '+year;
+ let needs=[pre,...(k==='armor'?['paddle']:k==='rapid'?['steel']:[])].find(p=>!n[p]);
+ if(needs)return 'Needs '+(advances.find(a=>a[0]===needs)||projects.find(a=>a[0]===needs))[1];
+ if(!n.plans[k])return n.research<pts?'Needs '+pts+' research':'';
+ return n.cash<cost||n.iron<iron?'Needs £'+cost+' and '+iron+' iron':''
+}
+function develop(n,i){
+ if(missing(n,i))return false;
+ const [k,label,,pts,cost,iron]=advances[i];
+ if(!n.plans[k]){n.research-=pts;n.plans[k]=1;return label+' researched. Build to activate.'}
+ n.cash-=cost;n.iron-=iron;n[k]=1;if(n===me)log(label+' enters service.');return label+' built.'
+}
+function industryAI(n){
+ if(n.cash<85)return;
+ if(!n.school){buy(n,8);return}
+ if(!n.steam&&n.research>=12){buy(n,9);return}
+ if(!n.rail&&sim.year()>=1825&&n.steam&&n.research>=20){buy(n,10);return}
+ let choices=advances.map((_,i)=>i).filter(i=>!missing(n,i));
+ if(choices.length)develop(n,sim.r.pick(choices))
 }

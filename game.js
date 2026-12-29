@@ -64,16 +64,17 @@ function exitGame(){stop();save();active=false;start.hidden=false;hud.hidden=nav
 function render(){
  draw();if(!active)return;
  let b=budget(me),r=S.R[selected],n=sim.n(r.owner),e=S.events[0];
- hud.innerHTML='<div class="row"><div><small>'+sim.date()+'</small><h3>'+me.name+'</h3></div><div>'+btn(running?'Pause':'▶ Play','toggle()','',!!e||!!S.over)+' '+btn('+1 mo','tick()','gold',!!e||!!S.over)+'</div></div>'+stats({Treasury:'£'+me.cash,Monthly:(b.net>=0?'+':'')+b.net,Approval:me.approval+'%',Stability:me.stab+'%'});
+ hud.innerHTML='<div class="row"><div><small>'+sim.date()+'</small><h3>'+me.name+'</h3></div><div>'+btn(running?'Pause':'▶ Play','toggle()','',!!e||!!S.over)+' '+btn('+3','season()','',!!e||!!S.over)+' '+btn('+1 mo','tick()','gold',!!e||!!S.over)+'</div></div>'+stats({Treasury:'£'+me.cash,Monthly:(b.net>=0?'+':'')+b.net,Approval:me.approval+'%',Stability:me.stab+'%'});
  nav.innerHTML=['Cabinet','Industry','Military','World','Gazette','Menu'].map(v=>btn(v,"openView('"+(view===v?'':v)+"')",view===v?'active':'')).join('');
  const head=t=>'<div class="row"><h2>'+t+'</h2>'+btn('✕',"openView('')")+'</div>';
  let html='';
  if(S.over)html='<h2>'+S.over+'</h2><p>'+sim.date()+' · '+me.name+'</p>'+btn('Return to title','exitGame()');
  else if(e)html='<small>Decision required</small><h2>'+e[0]+'</h2><p>'+e[1]+'</p><div class="grid">'+btn(e[2]+'<span>+7 approval · +4 stability</span>','decide(true)','gold',e[0]==='Bread prices rise'?me.grain<8:me.cash<(e[2].includes('15')?15:20))+btn(e[3]+'<span>−3 approval</span>','decide(false)')+'</div>';
- else if(view==='Cabinet')html=head(me.name)+'<p>'+me.gov+' · '+S.R[me.cap].nm+' · '+sim.own(me.i).length+' provinces</p><small>'+(S.goal?'Industrial power achieved':'Campaign objective')+'</small><p>Operate 8 mills, adopt steam power and hold £250 with at least 60% stability. Build an economy or expand by conquest.</p>'+stats({Revenue:'£'+b.income,Expenses:'£'+b.expense,Grain:me.grain,Wars:sim.warsOf(me.i).length})+'<hr><small>Land tax per province</small><div class="row">'+[1,2,3].map(i=>btn(['Low £1','Normal £2','High £3'][i-1],'S.tax='+i+';save();render()',S.tax===i?'gold':'')).join('')+'</div><p>High taxes lower approval. Low taxes rebuild it. At zero stability or below −£150, your government falls.</p>'+btn('Open industry',"openView('Industry')",'gold');
+ else if(view==='Cabinet')html=head(me.name)+'<p>'+me.gov+' · '+S.R[me.cap].nm+' · '+sim.own(me.i).length+' provinces</p><small>'+(S.goal?'Industrial power achieved':'Campaign objective')+'</small><p>Operate 8 mills, adopt steam power and hold £250 with at least 60% stability. Build an economy or expand by conquest.</p>'+stats({Revenue:'£'+b.income,Expenses:'£'+b.expense,Grain:me.grain,Wars:sim.warsOf(me.i).length})+'<hr><small>Land tax per province</small><div class="row">'+[1,2,3].map(i=>btn(['Low £1','Normal £2','High £3'][i-1],'S.tax='+i+';save();render()',S.tax===i?'gold':'')).join('')+'</div><p>High taxes lower approval. Low taxes rebuild it. At zero stability or below −£150, your government falls.</p>'+btn('Research',"openView('Research')")+' '+btn('Open industry',"openView('Industry')",'gold');
+ else if(view==='Research')html=researchPage();
  else if(view==='Industry'||view==='Military'){
  let army=view==='Military';
- html=head(view)+(army?stats({Infantry:me.army,Cavalry:me.horse,Batteries:me.gun,Frigates:me.fleet}):stats({Coal:me.coal,Iron:me.iron,Grain:me.grain,Research:me.research}))+'<p>'+(army?'Recruit here, then select a foreign province on the map or in World to campaign. Iron available · '+me.iron:'Each mill burns one coal monthly. '+b.active+' of '+me.mills+' working. Food shortages reduce approval.')+'</p><div class="grid">'+projects.map(([k,t,c,d],j)=>army===(j>=4&&j<=7)?btn(t+' · '+me[k]+'<span>£'+c+' · '+d+'</span>','build('+j+')','',me.cash<c||k==='steam'&&!!me.steam||k==='rail'&&sim.year()<1825):'').join('')+'</div>'
+ html=head(view)+inventions()+(army?stats({Infantry:me.army,Cavalry:me.horse,Batteries:me.gun,Frigates:me.fleet}):stats({Coal:me.coal,Iron:me.iron,Grain:me.grain,Research:me.research}))+'<p>'+(army?'Recruit here, then select a foreign province on the map or in World to campaign. Iron available · '+me.iron:'Each mill burns one coal monthly. '+b.active+' of '+me.mills+' working. Food shortages reduce approval.')+'</p><div class="grid">'+projects.map(([k,t,c,d],j)=>army===(j>=4&&j<=7)?btn(t+' · '+me[k]+'<span>£'+c+' · '+d+'</span>','build('+j+')','',me.cash<c||k==='steam'&&!!me.steam||k==='rail'&&(!me.steam||sim.year()<1825)):'').join('')+'</div>'
  }
  else if(view==='World')html=head('World powers')+'<p>Choose a power to negotiate or campaign. Figures show provinces and infantry.</p>'+sim.live().sort((a,b)=>sim.own(b.i).length-sim.own(a.i).length).map(x=>'<div class="row">'+btn(x.name,'selected='+x.cap+';focusAt(selected);openView(\'Province\')')+'<b>'+(sim.war(me.i,x.i)?'War · ':x!==me&&sim.P(me.i,x.i).al?'Ally · ':'')+sim.own(x.i).length+' / '+x.army+'</b></div>').join('');
  else if(view==='Province'){
@@ -91,3 +92,15 @@ function render(){
 }
 function exportGame(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(sim.save())],{type:'application/json'}));a.download='Industrial-'+sim.year()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 newWorld(0);resize();fit();title();onresize=resize;document.addEventListener('visibilitychange',()=>{if(document.hidden&&field){field.paused=true;fieldUI();if(!field.drill)save()}else if(document.hidden&&active){stop();save();render()}})
+function inventions(){
+ return '<div class="row">'+btn('Research & construction',"openView(\'Research\')",'gold')+'<small>'+me.research+' research</small></div>'
+}
+function researchPage(){
+ return '<div class="row"><h2>Royal & civic works</h2>'+btn('Back',"openView(\'Industry\')")+'</div>'+stats({Research:me.research,Monthly:'+'+(1+me.school),Iron:me.iron,Treasury:'£'+me.cash})+'<p>Research a design, then pay to build it. Academies accelerate discovery. Dates are campaign unlocks.</p>'+advances.map(([k,t,y,pts,cost,iron,pre],i)=>{
+ let reason=missing(me,i),ready=me.plans[k],label=me[k]?'In service':ready?'Build · £'+cost+' / '+iron+' iron':'Research · '+pts;
+ return '<hr><div class="row"><h3>'+t+'</h3><small>'+y+'</small></div><p>'+advances[i][7]+'</p><div class="row">'+btn(label,'action(()=>develop(me,'+i+'))',reason?'':'gold',!!reason)+'<b>'+(me[k]?'✓':reason||(!ready?'Build £'+cost+' · '+iron+' iron':''))+'</b></div>'
+ }).join('')
+}
+function season(){
+ stop();for(let i=0;i<3&&!S.events.length&&!S.over;i++)advance();save();render()
+}

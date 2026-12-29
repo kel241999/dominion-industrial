@@ -14,3 +14,6 @@ Historical reading
 
 ## 3D field command
 Use Quick battle for independent land and naval exercises, or choose Command in 3D in a hostile province. Select a sector, order a hold or advance and time special orders. Engagements end at 10% strength or after 90 simulated seconds. Overseas engagements abstract the landing into the naval result. The atlas uses orthographic projection with raised objects and a flat political view. Campaign attacks by the AI still resolve automatically.
+
+## Detachments and invention
+Industrial adapts the public Modern engine's squad slots, coordinated advance, suppression recovery, withdrawal, nearest-cover behavior, spline roads, crossroads, oak and home geometry to the lighter Industrial renderer. Detachments share strength with the parent unit. In campaign, open Industry or Military → Research & construction. Research and commissioning are separate purchases. Dates are balance choices. Quick drills use standard early equipment. Test with node squad-test.cjs and node test.cjs.
