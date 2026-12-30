@@ -43,33 +43,21 @@ function riverfront(){
  for(let i=0;i<16;i++)path('M401 201l'+(29*Math.cos(i*.393))+' '+(29*Math.sin(i*.393)),'none',2);
  return '<svg viewBox="0 0 800 274" stroke="'+ink+'" aria-hidden="true">'+art+'</svg>'
 }
-function frontPage(saved){
- const [name,role,ruler,,,gov,city]=edition[choice],p=powers[choice];
- const cont=saved?.N?.[saved.me?.n];
- return '<div class="issue"><span>World edition</span><span>Tuesday, 1 January 1850</span><span>One penny</span></div>'+
- '<h1>DOMINION</h1><div class="strap">The Industrial Gazette</div>'+
- '<div class="columns"><article>'+riverfront()+'<h2>Steam reshapes the world</h2><p>New shipping lanes open to merchants as independent settlements weigh offers for their land.</p></article>'+
- '<aside><small>Choose your power</small><select aria-label="Power" onchange="choice=+this.value;title()">'+edition.map(([s],i)=>'<option value="'+i+'" '+(choice===i?'selected':'')+'>'+s+'</option>').join('')+'</select>'+
- '<h3>'+ (city||p[1])+' dispatch</h3><p>'+role+' '+ruler+'<br>'+(gov||p[2])+'</p>'+stats({Mills:p[4],Infantry:p[5],Frigates:p[6],Treasury:'£650'})+'</aside></div>'+
- (cont?btn('Continue · '+cont.name+' · '+D.fdate(saved.day,saved.y0),'loadGame()','gold'):'')+
- btn('Begin campaign','begin()',cont?'':'gold')+
- '<div class="row">'+btn('Quick battle · 3D','drillDesk()')+btn('Change map · '+seed,'reroll()')+'</div><div class="folio">Alternate history &nbsp; ◆ &nbsp; 20 powers &nbsp; ◆ &nbsp; Generated atlas</div>'
-}
 let category='Industry';
 function researchDesk(){
  let l=me.lab;
  return '<div class="row"><h2>Science & industry</h2>'+btn('Back',"openView('Industry')")+'</div>'+
  stats({Research:me.research,Monthly:'+'+researchRate(me),Iron:me.iron,Funds:'£'+me.cash})+
- '<p>'+l.teams+' research teams · '+l.stars+' eminent scientists</p><div class="grid">'+
+ '<p>'+l.teams+' research team'+(l.teams===1?'':'s')+' · '+l.stars+' eminent scientist'+(l.stars===1?'':'s')+'</p><div class="grid">'+
  btn('Hire team · £'+(350+180*l.teams),"action(()=>hiring(me,'teams'))",'',l.teams>=8||me.cash<350+180*l.teams)+
  btn(l.teams<3?'Scientists need 3 teams':'Recruit scientist · £'+(2400+1200*l.stars),"action(()=>hiring(me,'stars'))",'',l.teams<3||l.stars>=5||me.cash<2400+1200*l.stars)+'</div>'+
  '<p>Research the design, then fund construction. Each quarter your factories deliver '+(me.line?3:1)+' of each unlocked vehicle.</p>'+
- stats({Cars:l.cars,Aircraft:l.planes,Armor:l.armor,Health:l.health+'%'})+
- Object.values(me.works).map(w=>'<p>'+w.label+' · '+(w.due-S.mo)+' mo left</p>').join('')+
- ['Industry','Health','Land','Sea','Air','Society','All'].map(s=>btn(s,"category='"+s+"';render();panel.scrollTop=0",s===category?'gold':'')).join('')+
+ stats({Cars:l.cars,Aircraft:l.planes,Armor:l.armor,Health:Math.round(l.health)+'%'})+
+ Object.values(me.works).map(w=>'<p>'+w.label+' · '+(S.age?'ready '+readyOn(w):(w.due-S.mo)+' mo left')+'</p>').join('')+
+ '<div class="seg">'+['Industry','Health','Land','Sea','Air','Society','All'].map(s=>btn(s,"category='"+s+"';render();panel.scrollTop=0",s===category?'gold':'')).join('')+'</div>'+
  advances.map((a,i)=>[a,i]).filter(([[k]])=>category==='All'||(techMeta[k]?.section||(['gun','rifles','rapid','mg','shell'].includes(k)?'Land':['paddle','armor'].includes(k)?'Sea':['aid','medicine'].includes(k)?'Health':['wire','press','phone','photo'].includes(k)?'Society':'Industry'))===category).sort((a,b)=>a[0][2]-b[0][2]).map(([[k,t,y,pts,cost,iron],i])=>{
- const reason=missing(me,i),site=k==='canal'&&!me[k]?(me.works[k]?S.routes[me.works[k].site]:canalSite(me)):null;
- let text='<hr id="work-'+k+'"><small>'+y+' · '+(me[k]?'In service':pts+' research · £'+cost+' · '+iron+' iron · '+(durations[k]||0)+' mo')+'</small><h3>'+t+'</h3><p>'+advances[i][7]+'</p>';
+ const reason=missing(me,i),pr=priceOf(me,i),site=k==='canal'&&!me[k]?(me.works[k]?S.routes[me.works[k].site]:canalSite(me)):null;
+ let text='<hr id="work-'+k+'"><small>'+y+(pr.g>0&&!me[k]?' · '+Math.ceil(pr.g)+' years ahead':'')+' · '+(me[k]?'In service':pr.pts+' research · £'+pr.cost+' · '+pr.iron+' iron · '+(durations[k]||0)+' mo')+'</small><h3>'+t+'</h3><p>'+advances[i][7]+'</p>';
  if(me[k])return text;
  if(site)text+='<p>'+routeName(site)+'</p>'+(me.works[k]?'':btn('Choose route',"openView('Routes')"));
  if(['civilAir','jetliner'].includes(k)&&me.plans[k]&&!me.works[k]&&!S.sponsored?.[k])text+=btn('Mercer financing · 50% grant, +12 grievances',"action(()=>sponsorAir('"+k+"'))",'',S.influence.houses[1].wealth<1.4||S.civic.laws.disclosure);

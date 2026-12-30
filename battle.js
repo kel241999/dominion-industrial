@@ -110,7 +110,7 @@ function withdraw(){const f=field;if(f.done){leaveField();return}if(f.drill||!f.
 function finishField(won){
  const f=field;if(f.done)return;f.won=won;f.paused=true;f.after=1;aim=null;
  f.done=f.drill?'Your strength '+strength(0)+'% · Theirs '+strength(1)+'%. Your campaign is unchanged.':f.frontier?frontierResult(me,S.R[f.target],won):f.civil?civilResult(won):f.def?defended(won):S.arrived?.route!=null?routeResult(won):attack(me,S.R[f.target],0,won,!!S.arrived);
- if(!f.drill){delete S.arrived;delete S.field;save()}if(War3){War3.cam.end=1;War3.v.clean=1;War3.v.follow=0}D.audio?.play?.(won?'win':'lose');fieldUI(true)
+ if(!f.drill){if(S.age){const B=S.age.battles??={w:0,l:0,d:0};won?B.w++:B.l++;if(won&&f.def)B.d++}delete S.arrived;delete S.field;save()}if(War3){War3.cam.end=1;War3.v.clean=1;War3.v.follow=0}D.audio?.play?.(won?'win':'lose');fieldUI(true)
 }
 function leaveField(){
  const f=field;cancelAnimationFrame(frameId);War3?.free?.();War3=null;D.din?.hush?.();D.din?.hooves?.(0);D.audio?.mood?.('world');field=null;FP.clear();fg=null;aim=null;backing(false);if(typeof raiseAtlas==='function'&&!Atlas3){atlasTries=0;setTimeout(raiseAtlas,60)}$('command').hidden=true;$('command').innerHTML='';$('command').ended=0;

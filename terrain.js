@@ -55,7 +55,7 @@ function prepareAtlas(){
  };
  if(typeof Worker!=='undefined'){
  try{
- const worker=cache.worker=new Worker('landscape.js?v=17');
+ const worker=cache.worker=new Worker('landscape.js?v=19');
  worker.onmessage=ev=>finish(ev.data);
  worker.onerror=()=>{worker.terminate();cache.worker=null};
  worker.postMessage(input,[mask.buffer])

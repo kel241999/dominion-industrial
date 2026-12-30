@@ -101,28 +101,17 @@ canvas.onwheel=e=>{
  if(!active)return;
  e.preventDefault();velocity=null;anchorZoom(scale*Math.exp(-C(e.deltaY,-150,150)*.0018),e.clientX,e.clientY);queueMap()
 };
-function title(){
- let saved;try{saved=JSON.parse(localStorage.getItem(key))}catch{}
- start.innerHTML=frontPage(saved)
-}
-function reroll(){seed='Atlas '+Math.floor(Math.random()*99999);newWorld(choice,seed);fit();title()}
-function begin(){if(localStorage.getItem(key)&&!confirm('Replace your Industrial autosave with a new campaign?'))return;newWorld(choice,seed);play();save();if(S.age){S.age.card=1;tell('first');S.age.seen.first=1}openView(S.age?'Chapter':'Cabinet')}
-function loadGame(){resume(JSON.parse(localStorage.getItem(key)));play();if(S.field)enterField(S.field)}
 function play(){active=true;start.hidden=true;hud.hidden=nav.parentElement.hidden=document.querySelector('.tools').hidden=false;home()}
-function stop(){clearInterval(running);running=null}
-function toggle(){if(running)stop();else if(!S.arrived&&!S.events.length&&!S.over){view='';running=setInterval(tick,1700)}render()}
-function tick(){let l=S.log[0],risk=tension(),warBefore=S.civic.war;advance();if(!warBefore&&S.civic.war||risk<70&&tension()>=70||S.civic.draft?.due===S.mo){stop();view='Laws'}if(S.lastPlague===S.mo){stop();view='Nation'}if(S.influence.alert===S.mo){stop();view='Influence'}beckon();if(S.events.length||S.over||S.arrived)stop();if(l!==S.log[0])say(S.log[0]);save();render()}
 /* the story asks for the desk: a chapter turns, a letter comes, a trade walks out */
-function beckon(){const a=S.age,k=a?.stop;if(!k)return false;a.stop='';stop();view=a.card?'Chapter':a.queue.length?'Story':k;panel.scrollTop=0;return true}
-function openView(v){stop();view=v;render();panel.scrollTop=0}
+function beckon(){const a=S.age,k=a?.stop;if(!k)return false;a.stop='';if(k==='Story'&&!a.queue.length&&!a.card)return false;if(running)resting=true;stop();view=a.card?'Chapter':a.queue.length?'Story':k;panel.scrollTop=0;return true}
 function action(f){let t=f();save();render();if(t)say(t)}
 function build(j){action(()=>buy(me,j)?projects[j][1]+' commissioned.':'Check treasury, iron, research and date requirements.')}
 function relation(k){action(()=>sendOrder(me,S.N[S.R[selected].owner],k))}
 function depart(manual){action(()=>sendOrder(me,S.N[S.R[selected].owner],'march',selected,manual))}
 function decide(yes){action(()=>{let e=S.events.shift();if(yes){if(e===undefined)return;let bread=e[0]==='Bread prices rise';if(bread)me.grain-=8;else me.cash-=e[2].includes('15')?15:20;me.approval=C(me.approval+7,0,100);me.stab=C(me.stab+4,0,100);if(e[0]==='The age of rail')me.research+=20;if(e[0]==='Haitian independence'&&me.i!==9)sim.op(9,me.i,40)}else me.approval=C(me.approval-3,0,100);log(e[0]+' — '+e[yes?2:3]);view='Cabinet'})}
-function exitGame(){cancelMap();stop();save();active=false;modeBar=false;start.hidden=false;hud.hidden=nav.parentElement.hidden=document.querySelector('.tools').hidden=true;panel.innerHTML='';notice.textContent='';layer=false;title();fit()}
+function exitGame(){cancelMap();stop();if(Atlas3)Atlas3.cam.tyaw=0;resting=false;if(S.over)record();save();active=false;modeBar=false;start.hidden=false;const al=$('alerts');if(al)al.hidden=true;hud.hidden=nav.parentElement.hidden=document.querySelector('.tools').hidden=true;panel.innerHTML='';notice.textContent='';layer=false;title();fit()}
 function render(){
- draw();if(!active)return;
+ draw();if(!active)return;if(S.over)record();
  let b=budget(me),r=S.R[selected],n=sim.n(r.owner),e=S.events[0];
  hud.innerHTML=masthead(b);nav.innerHTML=navBar();toolRow();
  const head=t=>'<div class="head"><h2>'+t+'</h2>'+btn('✕',"openView('')")+'</div>';
@@ -133,6 +122,8 @@ function render(){
  else if(view==='Chapter'&&S.age){html=chapterCard();special='chapter'}
  else if(view==='Story'&&S.age)html=S.age.queue.length?letterPanel():head('The story so far')+storyPanel();
  else if(view==='Treasury')html=head('Treasury')+(S.age?treasuryPanel():taxRow());
+ else if(view==='Works'&&S.age)html=head('Great works')+worksPanel();
+ else if(view==='Ambitions'&&S.age)html=head('The story so far')+storyPanel();
  else if(view==='Labor'&&S.age)html=head('Unions')+laborPanel();
  else if(view==='Freedom'&&S.age&&me.sl)html=head(me.emancipated?'After slavery':'Slavery')+freedomPanel();
  else if(view==='Power'&&S.age)html=head('Electricity')+powerPanel();
@@ -144,11 +135,11 @@ function render(){
  else if(view==='Research')html=researchPage();
  else if(view==='Industry'||view==='Military'){
  let army=view==='Military';
- html=head(view)+(army?stats({Infantry:me.army,Cavalry:me.horse,Batteries:me.gun,Frigates:me.fleet}):stats({Coal:me.coal,Iron:me.iron,Grain:me.grain,Research:me.research}))+inventions()+'<p>'+(army?'Recruit here, then choose a foreign province on the map or in World to campaign. Iron available · '+me.iron:'Each mill burns one coal monthly. '+b.active+' of '+me.mills+' working'+(S.age?', and the market takes the output of '+millRoom(me):'')+'. Food shortages reduce approval.')+'</p><div class="grid">'+projects.map(([k,t,c,d],j)=>j!==10&&army===(j>=4&&j<=7)?btn(t+' · '+me[k]+'<span>£'+c+' · '+d+'</span>','build('+j+')','',me.cash<c||k==='steam'&&!!me.steam):'').join('')+'</div>'+(army&&S.age?servicePanel():!army&&S.age?'<div class="desk">'+tile('Power','Electricity',me.station?current(me).supply+' MW supplied':'From 1882')+tile('Routes','Trade routes','£'+tolls(me)+' a month')+'</div>':'')
+ html=head(view)+(army?stats({Infantry:me.army,Cavalry:me.horse,Batteries:me.gun,Frigates:me.fleet}):stats({Coal:me.coal,Iron:me.iron,Grain:me.grain,Research:me.research}))+inventions()+'<p>'+(army?'Recruit here, then choose a foreign province on the map or in World to campaign. Iron available · '+me.iron:'Each mill burns one coal monthly. '+b.active+' of '+me.mills+' working'+(S.age?', and the market takes the output of '+millRoom(me):'')+'. Food shortages reduce approval.')+'</p><div class="grid">'+projects.map(([k,t,,d],j)=>j!==10&&army===(j>=4&&j<=7)?btn(t+' · '+me[k]+'<span>£'+projectCost(me,j)+' · '+d+'</span>','build('+j+')','',me.cash<projectCost(me,j)||k==='steam'&&!!me.steam):'').join('')+'</div>'+(army&&S.age?servicePanel():!army&&S.age?'<div class="desk">'+tile('Power','Electricity',me.station?current(me).supply+' MW supplied':'From 1882')+tile('Routes','Trade routes','£'+tolls(me)+' a month')+'</div>':'')
  }
  else if(view==='Routes')html=head('Trade routes')+routesPanel();
  else if(view==='Islands')html=head('Island ports')+islandPorts();
- else if(view==='World')html=head('World powers')+'<div class="desk">'+tile('Routes','Trade routes','£'+tolls(me)+' a month')+tile('Islands','Islands','Ports and owners')+'</div>'+frontierList()+dispatchList()+'<p>Choose a power to negotiate or campaign. Provinces / infantry.</p><div class="list">'+sim.live().sort((a,b)=>sim.own(b.i).length-sim.own(a.i).length).map(x=>'<button onclick="selected='+x.cap+';focusAt(selected);openView(\'Province\')"><i style="background:'+x.col+'"></i><div>'+x.name+'</div><span>'+(x===me?'You · ':sim.war(me.i,x.i)?'War · ':sim.P(me.i,x.i).al?'Ally · ':'')+sim.own(x.i).length+' / '+x.army+'</span></button>').join('')+'</div>';
+ else if(view==='World')html=head('World powers')+worldTemper()+'<div class="desk">'+tile('Routes','Trade routes','£'+tolls(me)+' a month')+tile('Islands','Islands','Ports and owners')+'</div>'+frontierList()+dispatchList()+'<p>Choose a power to negotiate or campaign. Provinces / infantry.</p><div class="list">'+sim.live().sort((a,b)=>sim.own(b.i).length-sim.own(a.i).length).map(x=>'<button onclick="selected='+x.cap+';focusAt(selected);openView(\'Province\')">'+flag(x,30)+'<div>'+safe(x.name)+(S.age&&x!==me?'<small>'+aims[aimOf(x)][0]+' · '+regimes[regimeOf(x)][0]+'</small>':'')+'</div><span>'+(x===me?'You · ':sim.war(me.i,x.i)?'War · ':sim.P(me.i,x.i).al?'Ally · ':'')+sim.own(x.i).length+' / '+x.army+'</span></button>').join('')+'</div>';
  else if(view==='Province'&&r.owner===-1){
  const t=claimRoute(me,r),q=S.claims.find(x=>x.i===me.i);
  html=head(r.nm)+'<small>Unclaimed frontier</small><p>'+G.land[r.id].terr+' · '+r.res+' · First arrival builds a fort.</p>';
@@ -158,7 +149,7 @@ function render(){
  if(t)html+='<div class="grid">'+btn('Purchase by treaty · £'+a.price,"action(()=>settle(me,S.R[selected],'buy'))",'gold',blocked||me.cash<a.price)+btn('Battle for land · £'+t.cost,"action(()=>settle(me,S.R[selected]))",'',blocked||!!q||me.cash<t.cost||me.army<3||me.grain<5)+'</div><p>'+(blocked?'Expedition underway':t.time+' mo · 5 grain · 3 infantry required')+'</p>';
  else html+='<p>Requires a shared border or a fleet and coastal access.</p>'
  }
- else if(q)html+='<p>Regiment en route to '+S.R[q.id].nm+' · '+(q.due-S.mo)+' mo remaining</p>';
+ else if(q)html+='<p>Regiment en route to '+S.R[q.id].nm+' · '+'arrives '+readyOn(q)+'</p>';
  else if(t)html+='<p>'+(t.land?'Overland':'Coastal landing')+' · '+t.time+' mo · 5 grain · 1 regiment away (3 required). Supplies spent even if beaten there.</p>'+btn('Claim land · £'+t.cost,'action(()=>settle(me,S.R[selected]))','gold',me.cash<t.cost||me.army<3||me.grain<5);
  else html+='<p>Requires a shared land border or a fleet and coastlines at both ends.</p>';
  html+=btn('All frontiers',"openView('World')");
@@ -170,15 +161,15 @@ function render(){
  else if(n===me)html+='<div class="row">'+btn('Fortify · £25','me.cash-=25;S.R[selected].fort++;save();render()','',me.cash<25||r.fort>=5)+btn('Recruit forces',"openView('Military')")+(me.station?btn('Build a station',"openView('Power')"):'')+'</div>';
  else{
  let p=sim.P(me.i,n.i),op=sim.O(n.i,me.i),sea=!G.adj[r.id].some(x=>!x.sea&&S.R[x.r].owner===me.i);
- html+=officePanel(n)+lawPanel(n)+stats({Relations:Math.round(op),Infantry:n.army,Frigates:n.fleet,Provinces:sim.own(n.i).length})+(S.age?'<p>Staff estimate · '+oddsText(weigh(me,n))+(Object.keys(n.br||{}).length?' · '+Object.keys(n.br).length+' branches of service':'')+'</p>':'')+'<hr>';
- if(sim.war(me.i,n.i))html+='<p>'+(sea?'Overseas landing · Fleet required':'Land frontier')+' · Depart now · '+itinerary(me,r.id,true).time+' mo travel · Costs £12 and 4 grain. You have '+me.army+' infantry and '+me.grain+' grain.</p><div class="grid">'+['March · 3D','March · Auto'].map((t,i)=>btn(t,i?'depart(false)':'depart(true)',i?'':'gold')).join('')+btn('Send peace terms',"relation('peace')")+'</div>';
+ html+=(S.age?'<div class="slot">'+flag(n,54)+'<div><b>'+safe(n.name)+'</b><span>'+regimes[regimeOf(n)][0]+' · '+aims[aimOf(n)][0]+'. '+aims[aimOf(n)][1]+'</span></div></div>':'')+stats({Relations:Math.round(op),Infantry:n.army,Frigates:n.fleet,Provinces:sim.own(n.i).length})+(S.age?'<p>Staff estimate · '+oddsText(weigh(me,n))+(Object.keys(n.br||{}).length?' · '+Object.keys(n.br).length+(Object.keys(n.br).length>1?' branches':' branch')+' of service':'')+'</p>':'')+'<hr>';
+ if(sim.war(me.i,n.i))html+='<p>'+(sea?'Overseas landing · Fleet required':'Land frontier')+' · Depart now · '+Math.max(1,Math.round(itinerary(me,r.id,true).days??itinerary(me,r.id,true).time*30))+' days on the road · Costs £12 and 4 grain. You have '+me.army+' infantry and '+me.grain+' grain.</p><div class="grid">'+['March · 3D','March · Auto'].map((t,i)=>btn(t,i?'depart(false)':'depart(true)',i?'':'gold')).join('')+btn('Send peace terms',"relation('peace')")+'</div>';
  else html+='<div class="grid">'+btn('Send envoy · £15',"relation('gift')",'',me.cash<15)+btn('Trade · +25 needed',"relation('trade')",'',op<25||S.trades.some(t=>t.includes(n.i)&&t.includes(me.i)))+btn(p.al?'Allied':'Alliance · +50 needed',"relation('alliance')",'',op<50||p.al)+btn(sim.deal(me.i,n.i,'nap')?'Truce active':'Send declaration',"relation('war')",'',!!sim.deal(me.i,n.i,'nap'))+'</div>'
  if(me.photo&&sim.war(me.i,n.i))html+=sim.year()<1855?'<p>Field photography opens in 1855.</p>':surveyed(r.id)?'<p>Photographic survey · +15% attack · '+(S.culture.survey.until-S.mo)+' mo left</p>':btn('Photograph defenses · £15','action(photograph)','',me.cash<15)+'<p>+15% attack for 12 months. Replaces your previous survey.</p>';
- html+=correspondence(n)
+ html+=correspondence(n)+officePanel(n)+lawPanel(n)+(S.age?'<hr><p>'+dossier[n.i][0]+'</p>':'')
  }}
  else if(view==='Gazette')html=head('The Gazette')+dispatchList()+S.log.map(x=>'<p>'+x+'</p><hr>').join('');
- else if(view==='Menu')html=head('Dominion · Industrial')+menuPanel();
- panel.className=special;panel.innerHTML=html
+ else if(view==='Menu'){html=head('Menu')+menuPanel();special='book'}
+ panel.className=special;alertRow();panel.innerHTML=html
 }
 const oddsText=w=>w>1.7?'we should win':w>1.15?'the odds favor us':w>.85?'an even fight':w>.55?'they are stronger':'we would lose badly';
 function arrivalPanel(){
@@ -187,24 +178,17 @@ function arrivalPanel(){
  return'<div class="letter"><small>Expedition arrived</small><h2>'+(a.route!=null?routeName(S.routes[a.route]):r.nm)+'</h2><p>Supplies were paid on departure. The army is waiting for your word.</p><div class="picks">'+btn('Command in 3D','arrival(true)','gold')+btn('Auto-resolve','arrival(false)')+btn('Stand down','delete S.arrived;save();render()')+'</div></div>'
 }
 /* the instruments at the edge of the map */
-function toolRow(){
- const t=document.querySelector('.tools'),h='<button onclick="home()" aria-label="Home province">'+svg(icons.home)+'</button><button onclick="fit()" aria-label="Whole atlas">'+svg(icons.globe)+'</button><button onclick="zoom(1.45)" aria-label="Closer">'+svg(icons.plus)+'</button><button onclick="zoom(.69)" aria-label="Farther">'+svg(icons.minus)+'</button><button class="'+(modeBar?'on':'')+'" onclick="modeBar=!modeBar;render()" aria-label="Map layers">'+svg(icons.layers)+'</button>'+(modeBar?'<div class="modes">'+Object.entries(modes).filter(([k])=>S.age||['nations','terrain','goods'].includes(k)).map(([k,n])=>btn(n,"setMode('"+k+"')",mode===k?'active':'')).join('')+'</div>':'');
- if(t.shown!==h){t.shown=h;t.innerHTML=h}
-}
 let modeBar=false;
 function setMode(k){mode=k;layer=k==='goods';render()}
 function exportGame(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(sim.save())],{type:'application/json'}));a.download='Industrial-'+sim.year()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
-newWorld(0);resize();fit();title();if(D.audio){const wake=()=>{D.audio.on=D.display.sound;D.audio.music=D.display.music;D.audio.init();D.din?.prepare?.()};D.audio.apply=()=>{D.audio.on=D.display.sound;D.audio.setMusic(D.display.music)};addEventListener('pointerdown',wake,{passive:true})}if(typeof raiseAtlas==='function')setTimeout(raiseAtlas,80);onresize=resize;document.addEventListener('visibilitychange',()=>{if(document.hidden&&field){field.paused=true;fieldUI();if(!field.drill)save()}else if(document.hidden&&active){stop();save();render()}})
+newWorld(0);resize();fit();applySettings();title();if(D.audio){const wake=()=>{D.audio.on=D.display.sound;D.audio.music=D.display.music;D.audio.init();D.din?.prepare?.()};D.audio.apply=()=>{D.audio.on=D.display.sound;D.audio.setMusic(D.display.music)};addEventListener('pointerdown',wake,{passive:true})}if(typeof raiseAtlas==='function')setTimeout(raiseAtlas,80);onresize=resize;document.addEventListener('visibilitychange',()=>{if(document.hidden&&field){field.paused=true;fieldUI();if(!field.drill)save()}else if(document.hidden&&active){stop();save();render()}})
 function inventions(){
  return '<div class="row">'+btn('Research & construction',"openView(\'Research\')",'gold')+'<small>'+me.research+' research</small></div>'
 }
 function researchPage(){return researchDesk()}
-function season(){
- stop();for(let i=0;i<3&&!S.arrived&&!S.events.length&&!S.over;i++){advance();if(S.lastPlague===S.mo){view='Nation';break}if(S.influence.alert===S.mo){view='Influence';break}if(beckon())break}save();render()
-}
 function frontierList(){
  const free=S.R.filter(r=>r.owner===-1),q=S.claims?.find(x=>x.i===me.i);
- return (q?'<p>Expedition to '+S.R[q.id].nm+' · '+(q.due-S.mo)+' mo remaining</p>':'')+
+ return (q?'<p>Expedition to '+S.R[q.id].nm+' · '+'arrives '+readyOn(q)+'</p>':'')+
  (free.length?'<details><summary>Frontiers · '+free.length+'</summary><p>Ivory dots mark independent lands. Select one to see terms.</p>'+free.map(r=>{
  const t=claimRoute(me,r);
  return btn(r.nm+' · '+r.res+' · '+(t?t.time+' mo':'Out of reach'),"selected="+r.id+";focusAt(selected);openView('Province')")
@@ -234,7 +218,7 @@ function routesPanel(){
  if(hidden)out+=btn('Survey '+(sea?'sea':'land')+' · £8',order(hidden,'survey'),' ',me.cash<8||sea&&!me.fleet);
  }
  if(!me.fleet)out+='<p>Sea surveys require a frigate.</p>';
- for(const v of S.voyages)out+='<p>'+ (v.k==='survey'?(S.routes[v.id].sea?'Sea':'Land')+' survey':routeName(S.routes[v.id])+' · '+v.k)+' · '+Math.max(0,v.due-S.mo)+' mo</p>';
+ for(const v of S.voyages)out+='<p>'+ (v.k==='survey'?(S.routes[v.id].sea?'Sea':'Land')+' survey':routeName(S.routes[v.id])+' · '+v.k)+' · '+readyOn(v)+'</p>';
  out+='<p>Access pays £4/mo (£8 for canals) for 12 months. Trust and larger offers help. Refused payments return. Attacks cost 4 grain and 35 relations.</p>';
  for(const t of S.routes.filter(t=>t.known)){
  const n=S.N[t.owner],ours=n===me;
@@ -321,7 +305,7 @@ function culturePanel(){
  if(me.photo)out+=s.publicity?'<p>Portrait campaign active · +45% attendance</p>':btn('Commission portraits · £10','action(portraits)','gold',me.cash<10)+'<p>+45% attendance for the remaining run.</p>';
  return out
  }
- for(const [i,[type,title,artist,fee,months]] of repertoire.entries()){
+ for(const [i,[type,title,artist,fee,months,,from]] of repertoire.entries()){if(from&&(sim.year()<from||!S.epoch))continue;
  const a=attendance(i);
  out+='<hr><small>'+type+' · '+months+' mo</small><h3>'+title+'</h3><p>'+artist+'</p><p>Forecast · '+a.visitors+' visitors/mo · £'+a.income*months+' total receipts before fees</p>'+btn('Book · £'+fee,'action(()=>bookShow('+i+'))','gold',me.cash<fee)
  }
@@ -352,4 +336,10 @@ function islandPorts(){
  return '<h3>'+name+'</h3><small>'+(new Set(group.map(r=>r.owner)).size>1?'Divided control':'Single power')+'</small>'+
  group.map(r=>'<div class="row">'+btn(r.nm,`selected=${r.id};focusAt(selected);openView('Province')`)+'<b>'+S.N[r.owner].name+'</b></div>').join('')
  }).join('')+btn('World powers',"openView('World')")
+}
+
+/* the instruments at the edge of the map */
+function toolRow(){
+ const t=document.querySelector('.tools'),h='<button onclick="home()" aria-label="Home province">'+svg(icons.home)+'</button><button onclick="fit()" aria-label="Whole atlas">'+svg(icons.globe)+'</button><button onclick="zoom(1.45)" aria-label="Closer">'+svg(icons.plus)+'</button><button onclick="zoom(.69)" aria-label="Farther">'+svg(icons.minus)+'</button><button class="'+(modeBar?'on':'')+'" onclick="modeBar=!modeBar;render()" aria-label="Map layers">'+svg(icons.layers)+'</button>'+(modeBar?'<div class="modes">'+Object.entries(modes).filter(([k])=>S.age||['nations','terrain','goods'].includes(k)).map(([k,n])=>btn(n,"setMode('"+k+"')",mode===k?'active':'')).join('')+'</div>':'');
+ if(t.shown!==h){t.shown=h;t.innerHTML=h}
 }

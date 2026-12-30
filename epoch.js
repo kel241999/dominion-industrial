@@ -114,7 +114,7 @@ function initCentury(){
  n.lab??={teams:0,stars:0,agents:0,planes:0,cars:0,armor:0,health:100};
  }
 }
-function researchRate(n){return 1+n.school+3*n.lab.teams+5*n.lab.stars+15*n.computer+10*n.quantum}
+function researchRate(n){const v=1+n.school+3*n.lab.teams+5*n.lab.stars+15*n.computer+10*n.quantum;return S.epoch?Math.round((v+gadgetMind(n))*rgv(n,'mind',1)*mindLaws(n)*(n===me?[1.15,1,.92]:[.92,1,1.15])[ruleOf('hard')]):v}
 function hiring(n,k){
  const l=n.lab,cost={teams:350+180*l.teams,stars:2400+1200*l.stars,agents:500+250*l.agents}[k];
  if(n.cash<cost||l[k]>=({teams:8,stars:5,agents:5})[k]||k==='agents'&&!n.agency||k==='stars'&&l.teams<3)return;
@@ -136,7 +136,7 @@ function economy(n){
  (home&&S.network[1]<30?8:0)
 }
 function outbreak(n){
- const loss=(.15+sim.r.f()*.15)*(n.sanitation?.55:1)*(n.medicine?.18:1);
+ const loss=(.15+sim.r.f()*.15)*(n.sanitation?.55:1)*(n.medicine?.18:1)*(S.epoch?healthGuard(n):1);
  let dead=0;
  for(const r of sim.own(n.i)){dead+=r.pop*loss;r.pop*=1-loss}
  n.lab.health=Math.round(100-200*loss);n.stab=Math.max(1,n.stab-Math.ceil(30*loss));
@@ -148,7 +148,7 @@ function outbreak(n){
 function centuryMonth(n){
  const l=n.lab;
  if(l.health<100)l.health=Math.min(100,l.health+(n.medicine?5:2));
- if(S.mo%6===0&&sim.r.chance(n.sanitation?.009:.045))outbreak(n);
+ if(S.mo%6===0&&sim.r.chance((n.sanitation?.009:.045)*(n.vaccine?.5:1)))outbreak(n);
  if(S.mo%3===0){
  for(const [k,v] of [['cars',n.cars],['planes',n.plane],['armor',n.armored]])if(v)l[k]=Math.min(100,l[k]+(n.line?3:1));
  if(n===me&&S.broadcasting){const impact=2+n.tv*2+n.computer;me.approval=C(me.approval+impact,0,100);S.network[2]=Math.max(0,S.network[2]-3)}
@@ -170,7 +170,7 @@ function combatFactor(n,b,sea){
  .09*n.minie+.08*n.breech+.1*n.repeat+.1*n.powder+.1*n.bolt+.12*n.heli+Math.min(l.armor,12)*(.012+.016*n.tank)+gear(n,sea))+(sea?gear(n,1):0)+.012*Object.keys(n.br||{}).length+(b.br?.guard?-.015:0)
 }
 /* what a researched and paid-for weapon adds when the generals settle a battle without you */
-function gear(n,sea){return sea?.12*(n.destroyer||0)+.3*(n.dread||0):.08*(n.gatling||0)+.2*(n.qf||0)+.16*(n.heavy||0)+.08*(n.mortar||0)+.05*(n.flame||0)+.08*(n.smg||0)+.08*(n.attank||0)+.18*(n.medium||0)+.1*(n.semi||0)+.2*(n.heavytank||0)+.14*(n.rocketry||0)+.07*(n.bazooka||0)+.08*(n.fighter||0)+.14*(n.bomber||0)}
+function gear(n,sea){return sea?.12*(n.destroyer||0)+.3*(n.dread||0):.08*(n.gatling||0)+.2*(n.qf||0)+.16*(n.heavy||0)+.08*(n.mortar||0)+.05*(n.flame||0)+.08*(n.smg||0)+.08*(n.attank||0)+.18*(n.medium||0)+.1*(n.semi||0)+.2*(n.heavytank||0)+.14*(n.rocketry||0)+.07*(n.bazooka||0)+.08*(n.fighter||0)+.14*(n.bomber||0)+.1*(n.codes||0)+.04*(n.barbwire||0)}
 function politicalPower(n){return n.army+n.fleet*2+n.mills*2+n.lab.planes+n.lab.armor+30*n.deterrent}
 function intelligence(n){return 10*n.lab.agents+25*n.sat+10*n.computer}
 function spy(n,b){

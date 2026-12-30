@@ -3,7 +3,9 @@
 
 Lead one of twenty powers from January 1850 into the atomic age. The atlas is generated, the powers are historical, and what they do next is up to you. Amounts, army strengths and vote counts are game values.
 
-Plain scripts, no build step. Serve the folder with `python3 -m http.server`. One autosave per browser, plus JSON export. Saves from the first edition still load.
+The clock runs day by day. History suggests, and you decide.
+
+Plain scripts, no build step. Serve the folder with `python3 -m http.server`. One autosave and four save slots per browser, plus JSON export. Saves from the first and second editions still load.
 
 ## What is in it
 - **A living 3D atlas** (`atlas3.js`). Relief, seasons, surf, woods, towns that grow, railways with trains, shipping, chimneys, regiments in national dress. Six layers: powers, relief, resources, electricity, strategy, unrest. Devices without WebGL 2 get the printed map (`terrain.js`).
@@ -13,16 +15,20 @@ Plain scripts, no build step. Serve the folder with `python3 -m http.server`. On
 - **Taxes and banks.** Income and business tax reach the floor in the year each country first put them to law, and can still be voted down. Ten millionaires can found a central bank, twenty-five a reserve system. Panics arrive in 1857, 1873, 1893, 1907 and 1929.
 - **Electricity.** Coal, river, oil, turbine and atomic stations, placed on the map.
 - **Slavery and its end.** Where it was legal in 1850 it earns money, has a market, and has a cost in resistance, escapes, parted families and war. Free birth law, compensation, immediate act, decree or war proclamation, followed by Reconstruction.
+- **A day clock** (`clock.js`). Real calendar, leap years and weekdays. Pay and research arrive daily, couriers and armies land on the day they are due, works finish on their date. Five speeds, one day, or one month at a time.
+- **History as an offer** (`course.js`). Three settings: as it happened, suggested, or unwritten. Every letter can be answered with history's choice, another, or your own way. Change the form of government, rename the country, set your own ambitions. In the suggested and unwritten worlds great wars, panics and revolutions come from the state of the world, not from a date.
+- **A century of turning points** (`annals.js`, `works.js`). Eighty researched events for all twenty powers, thirty-two inventions, fifteen great works that stand on the 3D map, fourteen laws, and what was on at the theater that year.
+- **A front door** (`menu.js`). Title over the living atlas, campaign setup, save slots, an almanac of what really happened, medals, past governments, a ledger that charts the century, and settings for picture, sound, play and comfort.
 - **A story in ten chapters** (`story.js`). Letters arrive, each with a choice. Leave them and the cabinet decides for you.
 - **Rivals that think.** They weigh odds before a war, pick reachable targets, sue for peace, form pacts against the strongest power, trade, build what they lack and send you offers and ultimatums.
 
 ## Fact and invention
-The people who write to you are fictional. Laws, inventions, disasters and their dates are real unless the game says "scenario date", which marks a tax year for which no record was found. The dates for the British, French and Prussian (German) company taxes come from general knowledge, not a checked source. The atlas, the wars between powers and the outcome of every vote are invented.
+The people who write to you are fictional. Laws, inventions, disasters and their dates are real unless the game says "scenario date", which marks a tax year for which no record was found. Real people are described, never quoted. Each almanac entry has a source link where one was found. Seven have none and rest on general knowledge: the Dust Bowl, the Great Migration, the famine of 1932, the Rif, Greenwood, Mahad and the Habsburg manifesto of 1918. More than a third of the entries still have a detail that was not checked against a second source. The dates for the British, French and Prussian (German) company taxes come from general knowledge, not a checked source. The atlas, the wars between powers and the outcome of every vote are invented.
 
 Reading: [Napoleonic wars](https://history.state.gov/milestones/1801-1829/napoleonic-wars) · [Haiti](https://history.state.gov/countries/haiti) · [Transatlantic slave trade](https://heritagecollections.parliament.uk/stories/the-transatlantic-slave-trade/) · [Early railways](https://blog.railwaymuseum.org.uk/shildon-the-cradle-of-the-railways-and-locomotion-no-1/)
 
 ## Code
-`engine/` holds the renderer, models, ground, particles and sound from the public [Dominion](https://github.com/kel241999/Dominion), with new cloth, hide, polished-metal and oak surfaces and a film-stock grade that follows the date. Core, geography and simulation scaffolding come from the same project. Industrial keeps its own monthly rules in `industrial.js` and `epoch.js`, and its own save key.
+`engine/` holds the renderer, models, ground, particles and sound from the public [Dominion](https://github.com/kel241999/Dominion), with new cloth, hide, polished-metal and oak surfaces and a film-stock grade that follows the date. Core, geography and simulation scaffolding come from the same project. Industrial keeps its own rules in `industrial.js` and `epoch.js`, and its own save key.
 
 ## Tests
 `for t in *-test.cjs test.cjs; do node $t; done`. `harness.cjs` loads the scripts in the order `index.html` does. `perf.cjs` times the printed map and needs `@napi-rs/canvas`.

@@ -23,18 +23,18 @@ function itinerary(a,id,army=false){
  for(let i=1;i<path.length;i++){
  let p=G.land[path[i-1]],q=G.land[path[i]],sea=G.adj[p.r].find(e=>e.r===q.r)?.sea;
  water||=!!sea;
- let speed=sea?(a.steamship?34:a.paddle?25:13):a.cars?54:a.rail?36:9+Math.min(6,a.roads);
+ let speed=sea?(a.steamship?34:a.paddle?25:13)*(a.built?.seacanal?1.3:1):a.built?.motorway?70:a.cars?54:a.built?.transcon?44:a.rail?36:9+Math.min(6,a.roads);
  if(!army&&a.wire&&!sea)speed=180;
  days+=D.dist(p.x,p.y,q.x,q.y)/speed*(army?1.6:1)*(q.terr==='mount'&&!sea?1.6:1)
  }
- return {path,time:Math.max(1,Math.ceil((days+(water?12:0)+(army?14:0))/30)),water}
+ days+=(water?12:0)+(army?14:0);return {path,time:Math.max(1,Math.ceil(days/30)),days:Math.max(2,Math.round(days)),water}
 }
 function messageRoute(a,b){
  const route=itinerary(a,b.cap);
  if(a.radio&&b.radio)return {...route,time:0,channel:'Wireless'};
  if(a.phone&&b.phone)return {...route,time:0,channel:'Telephone'};
- if(a.radio)return {...route,time:1,channel:'Wireless'};
- if(a.wire)return {...route,time:1,channel:'Telegraph'};
+ if(a.radio)return {...route,time:1,days:1,channel:'Wireless'};
+ if(a.wire)return {...route,time:1,days:3,channel:'Telegraph'};
  return {...route,channel:'Courier'}
 }
 function sendOrder(a,b,k,id=b.cap,manual=false,plan=0){
@@ -50,20 +50,20 @@ function sendOrder(a,b,k,id=b.cap,manual=false,plan=0){
  a.calls[b.i]=S.mo;
  }
  a.cash-=cost;if(army)a.grain-=4;
- const d={a:a.i,b:b.i,k,id,manual,plan,...route,start:S.mo,due:S.mo+route.time};
+ const d={a:a.i,b:b.i,k,id,manual,plan,...route,start:S.mo,due:S.mo+route.time,from:nowD(),at:nowD()+(route.time?route.days:0)};
  S.mail.push(d);
  if(!route.time){
  log(a.name+' calls '+b.name+' · '+kinds[k]);
  deliver();return S.log[0]
  }
- let msg=(route.channel?route.channel+' · ':'')+kinds[k]+' to '+(army?S.R[id].nm:b.name)+' · arrives '+sim.date(d.due*30);
+ let msg=(route.channel?route.channel+' · ':'')+kinds[k]+' to '+(army?S.R[id].nm:b.name)+' · arrives '+readyOn(d);
  if(a===me||b===me&&army)log(a.name+' · '+msg);
  return msg
 }
 function deliver(){
  const orders=S.mail;S.mail=[];
  for(let d of orders){
- if(d.due>S.mo){S.mail.push(d);continue}
+ if(!ready(d)){S.mail.push(d);continue}
  let {a:i,b:j,k,id}=d,a=S.N[i],b=S.N[j],r=S.R[id],mine=a===me||b===me,w=sim.war(i,j);
  const note=t=>{if(mine)log(a.name+' / '+b.name+' · '+t)};
  if(!a.alive||!b.alive){note('Dispatch closed. Government dissolved.');continue}
@@ -78,8 +78,8 @@ function deliver(){
  if(k==='gift'){if(w){a.cash+=15;note('Envoy turned back.')}else{b.cash+=15;sim.op(j,i,25);note('Envoy received. Relations +25.')}continue}
  if(!d.reply&&messageRoute(b,a).time){
  let route=messageRoute(b,a);d.channel=route.channel;
- d.reply=true;d.path=route.path;d.start=S.mo;d.due=S.mo+route.time;
- S.mail.push(d);note(kinds[k]+' received. Reply due '+sim.date(d.due*30));continue
+ d.reply=true;d.path=route.path;d.start=S.mo;d.due=S.mo+route.time;d.from=nowD();d.at=nowD()+(route.time?route.days:0);
+ S.mail.push(d);note(kinds[k]+' received. Reply due '+readyOn(d));continue
  }
  let t=sim.tie(i,j,true),p=sim.P(i,j);
  if(k==='peace'){if(w)peace(a,b);else note('Already at peace.');continue}
@@ -95,18 +95,18 @@ function deliver(){
 }
 function dispatchList(){
  let all=S.mail.filter(d=>d.a===me.i||d.b===me.i&&d.k==='march');
- return all.length?'<small>In transit</small>'+all.map(d=>'<p>'+(d.channel?d.channel+' · ':'')+kinds[d.k]+(d.reply?' reply':'')+' · '+S.N[d.a].name+' → '+(d.k==='march'?S.R[d.id].nm:S.N[d.b].name)+' · '+sim.date(d.due*30)+'</p>').join('')+'<hr>':''
+ return all.length?'<small>In transit</small>'+all.map(d=>'<p>'+(d.channel?d.channel+' · ':'')+kinds[d.k]+(d.reply?' reply':'')+' · '+S.N[d.a].name+' → '+(d.k==='march'?S.R[d.id].nm:S.N[d.b].name)+' · '+readyOn(d)+'</p>').join('')+'<hr>':''
 }
 function correspondence(n){
  let t=sim.bond(me.i,n.i),route=messageRoute(me,n),reply=messageRoute(n,me),w=sim.war(me.i,n.i);
- return '<hr><small>'+route.channel+' · Trust '+t+'</small><p>'+(route.time?'Delivery '+route.time+' mo · '+reply.channel+' reply +'+reply.time+' mo.':me.calls?.[n.i]===S.mo?'Line used · Available next month':'Direct line · Immediate response · One call per month')+' Envoys and armies travel separately.</p><div class="grid">'+btn(!route.time?'Private call':me.wire?'Send telegram':'Personal letter',"relation('rapport')")+(!w?btn(sim.deal(me.i,n.i,'nap')?'Truce active':'Truce · 20 trust',"relation('nap')",'',t<20||!!sim.deal(me.i,n.i,'nap'))+btn(sim.deal(me.i,n.i,'commerce')?'Accord active':'Customs · 15 trust',"relation('commerce')",'',t<15||!!sim.deal(me.i,n.i,'commerce')):'')+'</div>'
+ return '<hr><small>'+route.channel+' · Trust '+t+'</small><p>'+(route.time?'Delivery in '+route.days+' days · '+reply.channel+' reply '+(reply.time?reply.days+' days later.':'at once.'):me.calls?.[n.i]===S.mo?'Line used · Available next month':'Direct line · Immediate response · One call per month')+' Envoys and armies travel separately.</p><div class="grid">'+btn(!route.time?'Private call':me.wire?'Send telegram':'Personal letter',"relation('rapport')")+(!w?btn(sim.deal(me.i,n.i,'nap')?'Truce active':'Truce · 20 trust',"relation('nap')",'',t<20||!!sim.deal(me.i,n.i,'nap'))+btn(sim.deal(me.i,n.i,'commerce')?'Accord active':'Customs · 15 trust',"relation('commerce')",'',t<15||!!sim.deal(me.i,n.i,'commerce')):'')+'</div>'
 }
 function drawDispatch(g){
  for(let d of S.mail){
  if(d.a!==me.i&&!(d.b===me.i&&d.k==='march'))continue;
  let pts=d.path.map(i=>G.land[i]);if(pts.length<2)continue;
  g.save();g.strokeStyle=d.a!==me.i?'#ff8466':d.k==='march'?'#ffcf72':'#fff5cc';g.lineWidth=2.4/scale;g.setLineDash([6/scale,4/scale]);g.beginPath();for(let p of pts)g.lineTo(p.x,p.y);g.stroke();
- let v=(S.mo-d.start)/(d.due-d.start)*(pts.length-1),i=Math.floor(v),a=pts[i],b=pts[i+1]||a;
+ let v=travelled(d)*(pts.length-1),i=Math.floor(v),a=pts[i],b=pts[i+1]||a;
  g.translate(D.lerp(a.x,b.x,v-i),D.lerp(a.y,b.y,v-i));g.scale(1/scale,1/(scale*tilt()));g.fillStyle='#0f1e27';g.fillRect(-12,-11,24,22);g.fillStyle=g.strokeStyle;g.font='bold 16px Georgia';g.textAlign='center';g.fillText(d.k==='march'?'⚔':'✉',0,6);g.restore()
  }
 }
@@ -166,7 +166,7 @@ function routeOrder(id,k,price){
  let time=itinerary(me,survey||raid?t.a:b.cap,raid).time;
  if(!raid&&!survey)time+=itinerary(b,me.cap).time;
  me.cash-=cost;if(raid)me.grain-=4;
- S.voyages.push({id,k,cost,owner:t.owner,due:S.mo+time});
+ S.voyages.push({id,k,cost,owner:t.owner,due:S.mo+time,at:nowD()+time*30});
  return 'Return in '+time+' mo';
 }
 function routesTurn(){
@@ -179,7 +179,7 @@ function routesTurn(){
  const pending=[];
  for(const v of S.voyages){
  const t=S.routes[v.id],b=S.N[t.owner];
- if(v.due>S.mo||v.k==='raid'&&S.arrived){pending.push(v);continue}
+ if(!ready(v)||v.k==='raid'&&S.arrived){pending.push(v);continue}
  if(v.k==='survey'){t.known=true;log('Charted '+routeName(t));continue}
  const valid=b.i===v.owner;
  if(v.k==='raid'){
@@ -191,7 +191,7 @@ function routesTurn(){
  }else{me.cash+=v.cost;log('Offer returned · '+routeName(t))}
  }
  S.voyages=pending;
- if(S.mo%6===0){
+ if(S.mo%6===0&&!S.dom){
  const targets=S.routes.filter(t=>t.owner===me.i&&!guarded(t));
  if(targets.length){
  const t=sim.r.pick(targets),enemy=sim.live().find(n=>sim.war(n.i,me.i)&&(t.sea?n.fleet:n.army>=3));

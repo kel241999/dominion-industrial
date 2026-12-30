@@ -34,6 +34,7 @@ for(let m=0;m<1392;m++){
  if(me.stab<40)buy(me,11);
  if(me.cash>2000&&me.mills<12)buy(me,0);
  if(me.cash>800&&me.army<60)buy(me,4);
+ if(me.cash>900)industryAI(me); // a country that never re-arms is rightly conquered
  advance();if(S.over)throw Error(sim.date()+' '+S.over);
  check(S.N.every(n=>Number.isFinite(n.cash)&&Number.isFinite(n.research)),'numeric');
  if(m%120===0)resume(JSON.parse(JSON.stringify(sim.save())))

@@ -26,13 +26,14 @@ const taxDate=(k,n=me)=>taxYear[k][n.i]||(k==='income'?1913:1920),taxKnown=(k,n=
 const lawFrom={hours:1866,insurance:1883,minwage:1894,suffrage:1893};
 function lawGate(k){
  if(!S.epoch)return'';const y=sim.year(),c=S.civic,L=c.laws;
- if(k==='income'||k==='business'){const d=taxDate(k);if(y<d)return'Reaches the floor in '+d+(taxKnown(k)?'':' (scenario date)');if(c.struck?.[k]>y)return'Struck down by the courts. An amendment can reach the floor in '+c.struck[k]}
+ if(k==='income'||k==='business'){const d=taxDate(k);if(y<d&&!open())return'Reaches the floor in '+d+(taxKnown(k)?'':' (scenario date)');if(c.struck?.[k]>y)return'Struck down by the courts. An amendment can reach the floor in '+c.struck[k]}
  if(k==='bank'&&!c.draft?.sponsored&&rich(me)<10)return'Needs 10 millionaires to subscribe. You have '+rich(me);
  if(k==='reserve'){if(!L.bank)return'Needs a central bank first';if(rich(me)<25)return'Needs 25 millionaires to subscribe. You have '+rich(me)}
- if(lawFrom[k]&&y<lawFrom[k])return'The movement for it begins around '+lawFrom[k];
+ if(lawFrom[k]&&y<lawFrom[k]&&(real()||y<lawFrom[k]-(open()?60:25)))return'The movement for it begins around '+lawFrom[k];
  if(['right','combination'].includes(k)&&S.labor.d<6)return'Unions are still too small to argue over';
  if(k==='right'&&L.combination)return'';if(k==='combination'&&L.right)return'The right to organize is law';
  if(['gradual','buyout','emancipate'].includes(k)){if(!me.sl||me.emancipated)return'No slavery to end';if(k==='gradual'&&me.sl.birth)return'In force';if(k==='buyout'&&me.cash<buyoutCost()*.25)return'The payment is £'+buyoutCost()+'. Hold a quarter of it, the rest goes on bonds'}
+ if(k==='ration'&&!sim.atWar(me.i)&&!c.draft)return'Only in wartime';if(k==='veterans'&&!S.age.battles&&!S.age.wars)return'After a war';if(k==='lynch'&&me.i!==19)return'No such crisis here';
  if(k==='equality'&&bound())return'It cannot stand while people are held as property';
  return(c.wait?.[k]||0)>S.mo?'Defeated. Can return '+termDate(c.wait[k]):''
 }
@@ -46,6 +47,7 @@ function enact(k,forced){
  if(k==='right'){delete L.combination;B.mood+=14;c.legal-=5}
  if(k==='combination'){delete L.right;B.mood-=20;c.legal+=12}
  if(['child','hours','insurance','minwage'].includes(k)){B.mood+=12;me.approval+=4;B.won.push(k)}
+ if(k==='divorce')S.age.push={k:'suffrage',v:6};if(k==='veterans')me.approval+=6;if(k==='merit')c.legal-=8;if(k==='schooling')me.approval+=4;if(k==='quota')for(const b of sim.live())if(b!==me)sim.op(b.i,me.i,-4);if(k==='homestead')c.race+=8;if(k==='lynch')c.race-=10;
  if(k==='suffrage'){me.approval+=6;c.legal-=6}
  if(k==='reserve')me.cash+=600;
  if(k==='gradual'){me.sl.birth=sim.year();me.sl.res-=6;c.race-=4;me.sl.ab+=6}
@@ -75,16 +77,16 @@ function borrow(v){const b=S.bank;if(v>0){if(b.loan+v>creditLimit())return'The b
 function setRate(k,v){if(k==='bank')S.bank.rate=v;else{S.rates[k]=v}}
 const panics={1857:[8,'Railway shares collapse and banks close their doors.'],1873:[8,'A great railway house fails. Mills shut within the week.'],1893:[4,'Gold drains from the vaults and railways fall into receivership.'],1907:[9,'Trust companies face lines around the block.'],1929:[9,'The market falls for days without a floor.']};
 function panicTurn(){
- const b=S.bank,p=panics[sim.year()],L=S.civic.laws;if(p&&S.mo%12===p[0]){const big=sim.year()===1929;b.panic=Math.max(3,Math.round((big?34:15)*(L.bank?.72:1)*(L.reserve?.5:1)*(b.rate===0?1.25:b.rate===2?.8:1)));b.year=sim.year();S.labor.mood=C(S.labor.mood-10,0,100);for(const h of S.influence.houses)h.wealth*=big?.62:.8;for(const n of sim.live())if(n!==me)n.slump=big?20:9;log('Panic of '+b.year+'. '+p[1]);note('money','The Panic of '+b.year);tell('panic')}
+ const b=S.bank,p=panics[sim.year()],L=S.civic.laws,burst=!real()&&!b.panic&&speculation();if(real()?p&&S.mo%12===p[0]:burst){const big=real()?sim.year()===1929:sim.year()>1920&&luck('crash').chance(.5);b.why=(p||panics[luck('panic').pick([1857,1873,1893,1907])])[1];b.panic=Math.max(3,Math.round((big?34:15)*(L.bank?.72:1)*(L.reserve?.5:1)*(b.rate===0?1.25:b.rate===2?.8:1)));b.year=sim.year();S.labor.mood=C(S.labor.mood-10,0,100);for(const h of S.influence.houses)h.wealth*=big?.62:.8;for(const n of sim.live())if(n!==me)n.slump=big?20:9;log('Panic of '+b.year+'. '+b.why);note('money','The Panic of '+b.year);tell('panic')}
  else if(b.panic){b.panic--;if(!b.panic)log('Credit returns. The slump of '+(b.year||'')+' is over.')}
 }
 /* ---------- power stations ---------- */
 const plants={coal:['Coal station',1882,900,18,6,20,'station','Burns 1 coal a month'],hydro:['River dam',1882,1450,28,12,32,'station','No fuel. Needs a river, hills or mountains'],oil:['Oil-fired station',1905,1700,26,8,42,'engine','No coal needed'],turbine:['Turbine superstation',1922,4200,60,12,95,'grid','Burns 2 coal a month'],atom:['Atomic power station',1954,17000,95,30,240,'quantum','No coal. Needs quantum physics']};
 const canDam=r=>{const c=G.land[r.id];return c.river||c.terr==='hills'||c.terr==='mount'};
-function plantGate(n,k,r){const p=plants[k];if(sim.year()<p[1])return'From '+p[1];if(!n[p[6]])return'Needs '+advances.find(a=>a[0]===p[6])[1];if(r){if(r.owner!==n.i)return'Not your province';if(k==='hydro'&&!canDam(r))return'Needs a river, hills or mountains';if(n.plants.filter(q=>q.r===r.id).length>=(n.cap===r.id?2:1))return'No room here'}return n.cash<p[2]||n.iron<p[3]?'Needs £'+p[2]+' and '+p[3]+' iron':''}
+function plantGate(n,k,r){const p=plants[k];if(real()&&sim.year()<p[1])return'From '+p[1];if(!n[p[6]])return'Needs '+advances.find(a=>a[0]===p[6])[1];if(r){if(r.owner!==n.i)return'Not your province';if(k==='hydro'&&!canDam(r))return'Needs a river, hills or mountains';if(n.plants.filter(q=>q.r===r.id).length>=(n.cap===r.id?2:1))return'No room here'}return n.cash<p[2]||n.iron<p[3]?'Needs £'+p[2]+' and '+p[3]+' iron':''}
 function raisePlant(n,k,r){if(plantGate(n,k,r))return plantGate(n,k,r);const p=plants[k];n.cash-=p[2];n.iron-=p[3];n.plants.push({k,r:r.id,due:S.mo+p[4]});if(n===me)log(p[0]+' begun at '+r.nm+' · '+p[4]+' months.');return p[0]+' begun at '+r.nm}
 const running3=(n,q)=>q.due<=S.mo&&S.R[q.r]?.owner===n.i;
-function current(n){let coal=n.coal,s=0;for(const q of n.plants||[]){if(!running3(n,q))continue;const c=q.k==='coal'?1:q.k==='turbine'?2:0;if(c&&coal<c)continue;coal-=c;s+=plants[q.k][5]}const d=Math.round(4*n.mills+2.2*sim.own(n.i).length+22*n.grid+Math.min(40,n.lab.cars)*.6+30*n.tv);return{supply:s,demand:d,used:Math.min(s,d),coal:n.coal-coal}}
+function current(n){let coal=n.coal,s=0;for(const q of n.plants||[]){if(!running3(n,q))continue;const c=q.k==='coal'?1:q.k==='turbine'?2:0;if(c&&coal<c)continue;coal-=c;s+=plants[q.k][5]}s+=worksPower(n);const d=Math.round(4*n.mills+2.2*sim.own(n.i).length+22*n.grid+Math.min(40,n.lab.cars)*.6+30*n.tv);return{supply:s,demand:d,used:Math.min(s,d),coal:n.coal-coal}}
 /* ---------- branches of service ---------- */
 const branches={
  eng:['Corps of Engineers',1850,180,2,'','Bridges, trenches and wire. Engineers join the line.'],
@@ -106,7 +108,7 @@ const localName={0:{eng:'Royal Engineers',guard:'Brigade of Guards',mar:'Royal M
  14:{guard:'Imperial Guard',mar:'Naval Landing Forces',air:'Army Air Service'},
  19:{eng:'Army Corps of Engineers',guard:'The Old Guard',mar:'Marine Corps',signal:'Army Signal Corps',med:'Army Medical Department',mgc:'Machine Gun Battalions',air:'Army Air Service',tankc:'Tank Corps',airf:'Army Air Forces',women:'Women’s Army Corps',para:'Airborne Divisions',ranger:'Army Rangers'}};
 const branchName=(n,k)=>(k==='airf'&&n.i===19&&sim.year()>=1947?'United States Air Force':localName[n.i]?.[k])||branches[k][0];
-function branchGate(n,k){const b=branches[k];if(n.br[k])return'In service since '+n.br[k];if(sim.year()<b[1])return'From '+b[1];if(b[4]&&!n[b[4]])return'Needs '+advances.find(a=>a[0]===b[4])[1];if(k==='mar'&&!n.fleet)return'Needs a fleet';if(k==='airf'&&!n.br.air)return'Needs the Air Service first';return n.cash<b[2]?'Needs £'+b[2]:''}
+function branchGate(n,k){const b=branches[k];if(n.br[k])return'In service since '+n.br[k];const soon=real()?0:open()?20:10;if(sim.year()<b[1]-soon||never[k]>sim.year())return'From '+(b[1]-soon);if(b[4]&&!n[b[4]])return'Needs '+advances.find(a=>a[0]===b[4])[1];if(k==='mar'&&!n.fleet)return'Needs a fleet';if(k==='airf'&&!n.br.air)return'Needs the Air Service first';return n.cash<b[2]?'Needs £'+b[2]:''}
 function raiseBranch(n,k){if(branchGate(n,k))return branchGate(n,k);n.cash-=branches[k][2];n.br[k]=sim.year();if(n===me){log(branchName(n,k)+' established.');note('arms',branchName(n,k)+' established')}return branchName(n,k)+' established'}
 /* ---------- unions ---------- */
 const trades5=[['Mill hands',n=>n.mills],['Miners',n=>n.mines*1.3],['Railway workers',n=>n.rail*9+n.roads],['Dockers and sailors',n=>n.fleet*.8+(S.routes||[]).filter(t=>t.sea&&t.owner===n.i).length],['Steelworkers',n=>n.steel*7+n.gun*.4+n.power*3]];
@@ -118,7 +120,7 @@ const unionWeight=()=>S.labor?Math.min(27,Math.round(S.labor.d*.46)):0;
 const unionVote=k=>S.epoch&&S.labor&&k?Math.round(prefer(k)*unionWeight()):0;
 const unionSeat=()=>S.epoch&&S.labor?Math.round((S.labor.mood-50)/50*unionWeight()*.7):0;
 /* how the wider movement, the slaveholders and the franchise move a chamber */
-function cause(k,i){if(!S.epoch||!k)return 0;let v=0;const L=S.civic.laws,s=me.sl;if(s&&!me.emancipated&&['gradual','buyout','emancipate','equality'].includes(k))v+=Math.round(s.ab*.42-({gradual:12,buyout:16,emancipate:27,equality:14}[k])-(i%2?4:0));if(L.suffrage&&['child','minwage','insurance','equality','hours'].includes(k))v+=7;if(k==='suffrage')v-=C(16-(sim.year()-1893)*.8,0,16);if((k==='income'||k==='business')&&sim.atWar(me.i))v+=9;if(['income','business'].includes(k))v-=9;if(['hours','minwage','right'].includes(k))v-=7;return Math.round(v)}
+function cause(k,i){if(!S.epoch||!k)return 0;let v=0;const L=S.civic.laws,s=me.sl;if(s&&!me.emancipated&&['gradual','buyout','emancipate','equality'].includes(k))v+=Math.round(s.ab*.42-({gradual:12,buyout:16,emancipate:27,equality:14}[k])-(i%2?4:0));if(L.suffrage&&['child','minwage','insurance','equality','hours'].includes(k))v+=7;if(k==='suffrage')v-=C(16-(sim.year()-1893)*.8,0,30);else if(lawFrom[k]&&sim.year()<lawFrom[k])v-=(lawFrom[k]-sim.year())*.9;if((k==='income'||k==='business')&&sim.atWar(me.i))v+=9;if(['income','business'].includes(k))v-=9;if(['hours','minwage','right'].includes(k))v-=7;return Math.round(v)}
 const strikeHit=n=>{if(n!==me||!S.labor?.strike)return[1,1];const s=S.labor.strike.sec;return s==='all'?[.35,.55]:s===0?[.25,1]:s===1?[.6,.97]:s===2?[.85,.88]:s===3?[.95,.86]:[.8,.93]};
 function laborTurn(){
  const B=S.labor,L=S.civic.laws,w=trades5.map(t=>Math.max(.2,t[1](me))),q=luck('labor'),y=sim.year(),cap=L.right?72:L.combination?20:44;
@@ -171,7 +173,7 @@ function bondTurn(n){
  s.ab=C(s.ab+.05+(L.pressLaw?.06:0)-(L.sedition?.07:0)+(s.res>45?.05:0)+(y>1857?.05:0)+(S.patrol?.05:0),0,100);
  if(s.birth&&s.p<held[n.i]*.22){setFree(n,'Free birth law, completed');return}
  if(mine&&s.res>30&&q.chance(s.res/100*.035)&&!(S.age.riseAt>S.mo-30)){S.age.riseAt=S.mo;tell('rising')}
- if(!mine){const due={19:1863,5:1883,6:1886}[n.i]-(S.patrol?6:0)-(S.age.boycott?4:0);if(y>=due&&q.chance(.022))abolish(n)}
+ if(!mine){const due={19:1863,5:1883,6:1886}[n.i]-(S.patrol?6:0)-(S.age.boycott?4:0);if(real()?y>=due&&q.chance(.022):q.chance(y>=due?.02:s.ab/100*.004*(aimOf(n)==='reform'?3:1)*(S.patrol?1.6:1)))abolish(n)}
 }
 /* a government at war with its own slaveholders can free everyone in the rebel districts, and arm them */
 function proclaim(){const s=me.sl,w=S.civic.war;if(!s||me.emancipated||!w)return;me.emancipated=sim.year();setFree(me,'War proclamation');me.army+=5;w.army=Math.max(2,Math.round(w.army*.6));me.stab=C(me.stab+5,0,100);S.civic.race=C(S.civic.race-10,0,100);log('Freedmen enlist. Five new regiments march under the flag.');note('arms','Regiments of freedmen enlist');return'The proclamation is read in every camp'}
@@ -183,21 +185,25 @@ function ageIncome(n){
  v+=bondage(n)+freedom(n)+gang(n,'fields')*2.1;
  /* cloth has to be sold: mills beyond what the market takes earn a third */
  v-=Math.max(0,Math.min(n.mills,n.coal)-millRoom(n))*(5+3*n.steam+2*n.loom+6*n.power+4*n.station+12*n.grid)*.66;
- const e=current(n);v+=e.used*.72;
- if(mine){v+=incomeTax(n)+businessTax(n);const L=S.civic.laws,mills=Math.min(n.mills,n.coal);if(L.child)v-=mills*.25;if(L.hours)v-=mills*.35;if(L.reserve)v+=25;if(L.bank)v+=[1.2,0,-.8][S.bank.rate]*Math.min(20,rich(n))}
- return v
+ const e=current(n);v+=e.used*.72+gadgetMoney(n)+worksMoney(n);
+ if(mine){v+=incomeTax(n)+businessTax(n);const L=S.civic.laws,mills=Math.min(n.mills,n.coal);if(L.child)v-=mills*.25;if(L.hours)v-=mills*.35;if(L.reserve)v+=25;v+=lawMoney();if(L.merit)v+=Math.min(400,sim.own(me.i).length*2+rich(me));if(L.bank)v+=[1.2,0,-.8][S.bank.rate]*Math.min(20,rich(n))}
+ return v*(n===me?[1.1,1,.95]:[.92,1,1.18])[ruleOf('hard')]*rgv(n,'income',1)
 }
 function ageCost(n){if(!S.epoch||!S.age)return 0;let v=Object.keys(n.br||{}).reduce((a,k)=>a+(branches[k]?.[3]||0),0)+(n.plants||[]).filter(q=>q.due<=S.mo).length*2;if(n===me){v+=interest()+(S.patrol?3:0);if(S.civic.laws.insurance)v+=n.mills;if(S.civic.laws.minwage)v+=Math.ceil(n.mills/2)}return Math.ceil(v)}
+/* a richer country is a bigger one to run: ministries, police, pay, pensions, and people who expect a drain that works */
+const stateCost=(n,i)=>!S.epoch||!S.age?0:Math.round(.32*Math.max(0,i-150)+.14*Math.max(0,i-900)+.12*Math.max(0,i-2400));
 const slumpOf=n=>n===me?(S.bank?.panic?S.civic.laws.reserve?.86:.72:1):n.slump?.82:1;
-/* money nobody has a plan for gets spent: two years of revenue is the most a treasury keeps */
-const vault=n=>Math.max(6000,budget(n).income*24);
+/* money nobody has a plan for gets spent: a year of revenue is the most a treasury keeps */
+const vault=n=>Math.max(3000,budget(n).income*(n===me?12:8));
 /* ---------- every month ---------- */
 function ageMonth(n){
- bondTurn(n);n.iron=C(n.iron+Math.floor(gang(n,'mines')*.22),0,120);n.coal=C(n.coal+Math.floor(gang(n,'mines')*.3),0,120);n.grain=C(n.grain+Math.floor(gang(n,'food')*.5),0,120);
- const e=current(n);n.coal=Math.max(0,n.coal-e.coal);if(n.slump)n.slump--;if(n.cash>6000&&S.mo%3===0){const v=vault(n);if(n.cash>v)n.cash-=Math.round((n.cash-v)*.08)}
+ bondTurn(n);gadgetMonth(n);finishGreat(n);if(n===me)lawMonth();n.iron=C(n.iron+Math.floor(gang(n,'mines')*.22),0,120);n.coal=C(n.coal+Math.floor(gang(n,'mines')*.3),0,120);n.grain=C(n.grain+Math.floor(gang(n,'food')*.5),0,120);
+ const e=current(n);n.coal=Math.max(0,n.coal-e.coal);if(n.slump)n.slump--;if(n.cash>3000&&S.mo%3===0){const v=vault(n);if(n.cash>v)n.cash-=Math.round((n.cash-v)*.12)}
  for(const q of n.plants||[])if(q.due===S.mo&&n===me){log(plants[q.k][0]+' at '+S.R[q.r].nm+' feeds the lines.');note('power',plants[q.k][0]+' opens at '+S.R[q.r].nm)}
  if(S.mo%3===0){n.plants=(n.plants||[]).filter(q=>S.R[q.r].owner===n.i);if(n.br.women)n.army++;if(n===me&&S.civic.laws.minwage)n.approval=Math.min(100,n.approval+1);if(n===me){n.approval=C(n.approval-Math.max(0,S.rates.income-1)-Math.max(0,S.rates.business-1),0,100);for(const h of S.influence.houses)h.wealth=Math.max(.6,h.wealth+(S.bank.panic?0:.012+me.mills*.0016)-(S.rates.income*.012+S.rates.business*.01))}}
- if(n!==me){n.un=C((n.un||3)+.03+n.mills*.004,0,60);if(n.un>26&&n.stab<48&&luck('st'+n.i).chance(.02)){n.cash-=60;n.stab=Math.max(5,n.stab-3);log('General strike in '+n.name+'.')}}
+ if(n!==me){const z=luck('mood'+n.i),w=sim.warsOf(n.i).length,have=sim.own(n.i).length,lost=Math.max(0,(n.had||have)-have);n.had=(n.had||have)+(have-(n.had||have))*.03;
+  n.approval=C(n.approval+(60+(aimOf(n)==='reform'?10:0)-w*5-(n.slump?9:0)-Math.max(0,n.un-24)*.5-n.approval)*.06+z.r(-1.6,1.6),0,100);n.stab=C(n.stab+(66+(n.approval-58)*.6-w*9-(n.slump?10:0)-Math.min(30,lost*7)-n.stab)*.07+z.r(-1.8,1.8)-(z.chance(.0032)?z.r(16,40):0),1,100);
+  n.un=C((n.un||3)+.03+n.mills*.004,0,60);if(n.un>26&&n.stab<48&&luck('st'+n.i).chance(.02)){n.cash-=60;n.stab=Math.max(5,n.stab-3);log('General strike in '+n.name+'.')}}
 }
 function ageTurn(){laborTurn();panicTurn();
  /* applause fades, calm frays, and great fortunes beside poor streets are a grievance of their own */
@@ -207,7 +213,7 @@ function ageTurn(){laborTurn();panicTurn();
  if(S.mo%4===0&&S.labor.mood<40)S.civic.legal=C(S.civic.legal+1,0,100);
  /* the 1894 tax did not survive the Supreme Court. Seventeen years later an amendment did */
  if(me.i===19&&sim.year()===1895&&S.mo%12===4){const L=S.civic.laws,h=['income','business'].filter(k=>L[k]&&L[k]>=1890);for(const k of h){delete L[k];S.rates[k]=0;S.civic.struck={...S.civic.struck,[k]:k==='income'?1909:1909}}if(h.length){log('The Supreme Court strikes down the '+h.join(' and ')+' tax.');note('money','The court strikes down the '+h.join(' and ')+' tax');tell('court')}}
- storyTurn()}
+ storyTurn();othersTurn();worldMonth();medalWatch()}
 /* ---------- statecraft: how the other nineteen think ---------- */
 const might=(n,b)=>(n.army+n.gun*2.2+n.horse+n.fleet*.5+3)*combatFactor(n,b,false)*(1+.13*n.rifles+.15*n.shell+.18*n.rapid+.35*n.mg);
 const bloc=n=>sim.allies(n.i).map(i=>S.N[i]).filter(b=>b.alive);
@@ -221,9 +227,9 @@ function statecraft(n){
   if((n.rest||0)>S.mo)return;
   if(n.army>=5&&q.chance(w>1.35?.24:w>.85?.16:.05)){const r=mostWanted(n,foe)||q.pick(sim.own(foe.i));if(r){n.rest=S.mo+6}if(r)sendOrder(n,foe,'march',r.id,false,r.fort>1&&n.gun>2?1:n.horse>4?2:0)}
   return}
- if(q.chance(.013*n.temper)&&n.army>=8&&n.stab>45&&(n.rest||0)<S.mo){
-  const T=sim.neigh(n.i).filter(i=>i>=0&&!sim.P(n.i,i).al&&S.N[i].alive&&!S.N[i].deterrent&&!cold(n,S.N[i])&&!sim.deal(n.i,i,'nap')&&!S.trades.some(t=>t.includes(n.i)&&t.includes(i)&&n.temper<.7)).map(i=>S.N[i]).map(t=>[weigh(n,t)-sim.O(n.i,t.i)/160,t]).sort((a,b)=>b[0]-a[0])[0];
-  if(T&&T[0]>1.12+.5*(1-n.temper)){if(T[1]===me&&!S.age.warned?.[n.i]){S.age.warned={...S.age.warned,[n.i]:S.mo};tell('ultimatum',{n:n.i})}else sendOrder(n,T[1],'war')}}
+ const bold=boldness(n);if(q.chance(.013*bold)&&n.army>=8&&n.stab>45&&(n.rest||0)<S.mo){
+  const T=sim.neigh(n.i).filter(i=>i>=0&&!sim.P(n.i,i).al&&S.N[i].alive&&!S.N[i].deterrent&&!cold(n,S.N[i])&&!sim.deal(n.i,i,'nap')&&!S.trades.some(t=>t.includes(n.i)&&t.includes(i)&&bold<.7)).map(i=>S.N[i]).map(t=>[weigh(n,t)-sim.O(n.i,t.i)/160,t]).sort((a,b)=>b[0]-a[0])[0];
+  if(T&&T[0]>1.12+.5*(1-bold)){worldHeat(1.5);if(T[1]===me&&!S.age.warned?.[n.i]){S.age.warned={...S.age.warned,[n.i]:S.mo};tell('ultimatum',{n:n.i})}else sendOrder(n,T[1],'war')}}
  /* no one likes a giant: the neighbors of the largest power find each other */
  if(S.mo%12===n.i%12){const L=sim.live().sort((a,b)=>sim.own(b.i).length-sim.own(a.i).length),big=L[0],mean=S.R.length/L.length;if(n!==big&&sim.own(big.i).length>mean*2.1&&sim.neigh(n.i).includes(big.i)){sim.op(n.i,big.i,-8);const pal=sim.neigh(big.i).map(i=>S.N[i]).filter(b=>b&&b!==n&&b!==me&&b.alive&&b!==big&&!sim.P(n.i,b.i).al&&!sim.war(n.i,b.i)).sort((a,b)=>might(b,big)-might(a,big))[0];if(pal&&q.chance(.18)){sim.P(n.i,pal.i).al=1;if(big===me||sim.neigh(me.i).includes(n.i))log(n.name+' and '+pal.name+' sign a pact against '+big.name+'.')}}
   /* trade where it pays */const t=sim.neigh(n.i).map(i=>S.N[i]).find(b=>b&&b!==me&&b.alive&&!sim.war(n.i,b.i)&&sim.O(n.i,b.i)>-10&&!S.trades.some(z=>z.includes(n.i)&&z.includes(b.i)));if(t&&q.chance(.35)&&S.trades.length<26)S.trades.push([n.i,t.i]);
@@ -231,12 +237,14 @@ function statecraft(n){
 }
 /* what an able minister would buy next, instead of whatever came up */
 function ministry(n){const q=luck('min'+n.i),war=sim.atWar(n.i),near=sim.neigh(n.i).filter(i=>i>=0).map(i=>S.N[i]).filter(b=>b.alive&&!sim.P(n.i,b.i).al),fear=Math.max(0,...near.map(b=>might(b,n)))/Math.max(1,might(n,near[0]||n));
+ const aim=aimOf(n);if(aim==='sea'&&!war&&G.land[n.cap].coast&&n.fleet<22&&q.chance(.45)&&n.iron>=3)return buy(n,7);if(aim==='conquest'&&q.chance(.34)&&n.army<44&&n.iron>=4)return buy(n,q.pick([4,4,6,5]));if(aim==='learning'&&n.school<14&&q.chance(.4))return buy(n,8);if(aim==='reform'&&n.approval<75&&q.chance(.4))return buy(n,11);if(aim==='fortress'&&n.cash>90&&q.chance(.3)){const r=sim.own(n.i).filter(r=>r.fort<4&&G.adj[r.id].some(e=>S.R[e.r].owner!==n.i)).sort((a,b)=>a.fort-b.fort)[0];if(r){n.cash-=25;r.fort++;return true}}if(aim==='commerce'&&q.chance(.4))return buy(n,q.pick([0,3]));
  if(n.army<6||war&&n.army<30||fear>1.7&&n.army<26){if(n.iron>=2)return buy(n,q.chance(.7)?4:n.iron>=4&&q.chance(.6)?6:5)}
  if(n.grain<14)return buy(n,2);if(n.coal<n.mills+3||n.iron<8)return buy(n,1);if(n.approval<48)return buy(n,11);if(G.land[n.cap].coast&&n.fleet<3+n.temper*6&&q.chance(.3)&&n.iron>=3)return buy(n,7);if(n.temper>.6&&q.chance(.22)&&n.iron>=4)return buy(n,q.pick([4,5,6]));return buy(n,q.weighted([0,3,8,2],j=>[5,n.roads<8?2:.3,n.school<6?2:.4,1][[0,3,8,2].indexOf(j)]))}
-function ageAI(n){if(n.cash>1300)for(const k in branches)if(!branchGate(n,k)&&luck('br'+n.i+k).chance(.16)){raiseBranch(n,k);break}
+function ageAI(n){worksAI(n);if(n.cash>1300)for(const k in branches)if(!branchGate(n,k)&&luck('br'+n.i+k).chance(.16)){raiseBranch(n,k);break}
  if(n.station&&n.cash>2200){const e=current(n),pending=n.plants.some(q=>q.due>S.mo);if(e.supply<e.demand&&!pending){for(const k of['atom','turbine','oil','hydro','coal']){const r=sim.own(n.i).find(r=>!plantGate(n,k,r)&&(k!=='coal'||n.coal>10));if(r){raisePlant(n,k,r);break}}}}}
 /* the great wars: two camps form around the strongest rivals */
 function greatWar(name){
+ S.age.lastGreat=S.mo;
  const L=sim.live().filter(n=>n!==me).sort((a,b)=>might(b,a)-might(a,b)),a=L[0],b=L.slice(1,8).filter(x=>!sim.P(a.i,x.i).al&&!x.deterrent).sort((x,y)=>sim.O(a.i,x.i)-sim.O(a.i,y.i))[0];if(!a||!b)return null;
  const A=[a],B=[b];for(const n of L.slice(1,11)){if(n===b)continue;const x=sim.P(n.i,a.i).al?1:sim.P(n.i,b.i).al?-1:(D.hash(S.seed+name+n.i)%7)-3;if(x>0&&A.length<5)A.push(n);else if(x<0&&B.length<5)B.push(n)}
  for(const p of A)for(const q of A)if(p.i<q.i&&!sim.war(p.i,q.i))sim.P(p.i,q.i).al=1;for(const p of B)for(const q of B)if(p.i<q.i&&!sim.war(p.i,q.i))sim.P(p.i,q.i).al=1;
