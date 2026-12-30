@@ -1,5 +1,5 @@
 // Always asks the site first, so a refresh shows the newest game. Without a connection it opens the copy it kept.
-const BOX='industrial-v22';
+const BOX='industrial-v23';
 self.addEventListener('install',e=>{self.skipWaiting()});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('industrial-')&&n!==BOX).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{

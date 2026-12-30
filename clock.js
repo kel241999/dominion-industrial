@@ -34,7 +34,7 @@ function clockFrame(now){
 function passDay(){
  const l=S.log[0],risk=tension(),war0=S.civic.war,k=dayStep();if(!k){stop();render();return true}
  if(l!==S.log[0])say(S.log[0]);let v='';
- if(!war0&&S.civic.war||risk<70&&tension()>=70)v='Laws';if(k==='month'&&S.civic.draft?.due===S.mo)v='Laws';if(k==='month'&&S.lastPlague===S.mo)v='Nation';if(k==='month'&&S.influence.alert===S.mo)v='Influence';
+ /* only a revolt stops the clock. The rest says so and lets time run */if(!war0&&S.civic.war)v='Laws';else if(risk<70&&tension()>=70)say('Unrest is close to revolt. See Laws.');else if(k==='month'&&S.civic.draft?.due===S.mo)say('A bill is ready for the vote. See Laws.');else if(k==='month'&&S.lastPlague===S.mo)say(S.healthNews||'Sickness spreads.');else if(k==='month'&&S.influence.alert===S.mo)say(S.influence.news);
  if(k==='month'){save();if(!v&&!S.age?.stop&&!halted()&&view===''){render()}}
  if(v){resting=!!running||resting;stop();view=v;D.audio?.play?.('alarm')}
  const called=beckon();if(v||called||halted()){stop();save();render();panel.scrollTop=0;return true}return false
@@ -47,6 +47,6 @@ function skipDays(n){const was=S.mo;stop();for(let i=0;i<n;i++)if(passDay())retu
 function tick(){skipDays(daysIn(S.mo)-(S.dom||0))}
 function season(){const m=S.mo+3;stop();for(let i=0;i<100&&S.mo<m;i++)if(passDay())return;save();render()}
 /* only the figures that move, so a tap never lands on a button that has just been replaced */
-function glance(){const a=$('hDate'),b=$('hCash'),c=$('hRun');if(!a)return;const d=calendar(nowD());a.textContent=WEEK[d.w]+' '+d.d+' '+D.MON[d.m]+' '+d.y;if(b)b.textContent='£'+Math.round(me.cash).toLocaleString('en-US');if(c&&c.style)c.style.width=d.d/d.L*100+'%';const w=$('hWire');if(w&&w.shown!==S.age?.wire){w.shown=S.age.wire;w.innerHTML='<b>◆</b>'+S.age.wire}}
+function glance(){const a=$('hDate'),b=$('hCash'),c=$('hRun');if(!a)return;const d=calendar(nowD());a.textContent=d.d+' '+D.MON[d.m]+' '+d.y;if(b)b.textContent=sign(me)+short(me.cash);if(c&&c.style)c.style.width=d.d/d.L*100+'%';const w=$('hWire');if(w&&w.shown!==S.age?.wire){w.shown=S.age.wire;w.innerHTML='<b>◆</b>'+S.age.wire}}
 /* papers opened while the clock runs hold it. Closing them lets it go on */
 function openView(v){const was=!!running;if(was){stop();resting=true}view=v;if(v===''&&resting&&!halted()&&!(S.age?.queue.length&&S.age.card)){resting=false;go();return}render();panel.scrollTop=0}

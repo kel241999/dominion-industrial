@@ -154,7 +154,7 @@ class Front3{
     this.dyn.clear();this.men.clear();this.nags.clear();this.move(gdt,al);for(const r of this.units.values())this.place(r,gdt);this.fallen(gdt);this.scenery(gdt);this.projectiles(gdt);this.flights(gdt);fx.tick(gdt);if(this.sea)this.churn(gdt);this.camera(dt);this.draw(dt)}
   move(dt,al){for(const[id,r]of this.units){const u=r.u;if(u.hp<=0&&!r.sink){if(!r.over)this.perish({i:id,t:u.t,x:u.x,y:u.y,s:u.s});if(!r.sink){this.units.delete(id);continue}}
       const X=mix(r.x0,r.x1,al),Z=mix(r.z0,r.z1,al),px=r.X,pz=r.Z;r.X=X;r.Z=Z;r.A=r.a0+wrap(r.a1-r.a0)*al;r.Q=r.t0+wrap(r.t1-r.t0)*al;const j=hyp(X-px,Z-pz);r.sp=dt>0?ease(r.sp,j/Math.max(dt,.001),.2):r.sp;if(j<30)r.step+=j;r.rec=Math.max(0,r.rec-dt*(r.kick?2.2:9));if(!r.rec)r.kick=0;if(r.fall>0)r.fall=Math.max(0,r.fall-dt)}}
-  place(r,dt){const u=r.u,B=T[u.t],fx=this.fx,big=this.big=mix(1.30,1,sm(1,2.4,this.cam.z)),sel=this.v.sel?.includes(u.id);if(this.sea)return this.vessel(r,dt,sel);if(u.hp<=0)return;
+  place(r,dt){const u=r.u,B=T[u.t],fx=this.fx,big=this.big=mix(2.0,1.14,sm(1,3.4,this.cam.z)),sel=this.v.sel?.includes(u.id);if(this.sea)return this.vessel(r,dt,sel);if(u.hp<=0)return;
     if(!this.v.clean){const c=sel?[1,.84,.42]:this.tint(u.s);fx.discs.put(r.X,r.Z,B.r*(1+(big-1)*.6)+2,sel?2:1,...c,sel?.95:this.cam.z>2.4?.22:.5)}
     if(r.men&&B.cls<2&&u.t!=='max'&&u.t!=='mor'){u.t==='cav'?this.troop(r,dt,big):this.squad(r,dt,big);return}
     this.engine(r,dt,big)}
@@ -238,7 +238,7 @@ class Front3{
     /* an observer goes up behind each line while balloons still did */if(!this.sea&&this.f.year>=1859&&this.f.year<1919&&!this.low)for(const s of[0,1])if(this.f.kit[s].br.signal){const x=s?90:430,z=s?-40:868,y=this.at(x,C(z,-290,890))+96+Math.sin(this.time*.5+s)*3;this.dyn.add(G3.mesh('Vbal',K.V.bal.b),x+Math.sin(this.time*.3+s)*4,y,z,this.time*.05+s,0,Math.sin(this.time*.4)*.03,1,G3.rgb(this.sideHex(s)));this.dyn.add(G3.mesh('rope',m=>m.set(0x3a3024,0).cyl('y',0,0,0,.14,.14,1,4)),x,y-118,z,0,0,0,[1,97,1],0)}}
   /* ================= the camera ================= */
   /* pitch falls as you come closer: a map from above, a battlefield from the ranks */
-  camera(dt){const v=this.v,c=this.cam,A=v.area,k=1-Math.exp(-dt*(c.quick?18:7)),fov=v.w>v.h?.62:.74;c.tz=C(c.tz,1,9);const fold=v.follow&&this.units.get(v.follow);if(fold){c.tx=fold.X;c.ty=fold.Z-(8+20/c.tz)*0;}
+  camera(dt){const v=this.v,c=this.cam,A=v.area,k=1-Math.exp(-dt*(c.quick?18:7)),fov=v.w>v.h?.62:.74;c.tz=C(c.tz,1,9);const fold=v.follow&&this.units.get(v.follow);if(fold){c.tx=fold.X;c.ty=fold.Z}else if(v.watch&&!this.f.paused&&!c.end)this.chase(dt);
     const room=1-1/c.tz,ex=240*room+18,ez=370*room+30;c.tx=C(c.tx,260-ex,260+ex);c.ty=C(c.ty,430-ez,430+ez);c.z=ease(c.z,c.tz,k);c.x=ease(c.x,c.tx,k);c.y=ease(c.y,c.ty,k);c.yaw=ease(c.yaw,c.tyaw,k);
     let z=c.z,x=c.x,y=c.y,yaw=c.yaw,phi=mix(this.sea?.74:.90,.13,sm(1,5.6,z));
     /* never stare at a wall: climb until the roofs in between no longer hide what is being watched */
@@ -246,6 +246,13 @@ class Front3{
     const F0=v.h/2/Math.tan(fov/2),w0=A.x1-A.x0,h0=A.y1-A.y0,dW=F0*590/w0,dH=F0*(v.w>v.h?560:760)/h0*.78,base=v.w>v.h?Math.min(dW,dH)*1.1:dW,d=base/z*(this.sea?1.08:1);
     const cy=Math.cos(yaw),sy=Math.sin(yaw),g=[sy,-cy],r=[cy,0,sy],co=Math.cos(phi),si=Math.sin(phi),f3=[g[0]*co,-si,g[1]*co],u=G3.cross(r,f3),gy=this.at(x,y)*sm(1.2,2.4,z)*.8+sm(3,6,z)*4;let e=[x-f3[0]*d,gy-f3[1]*d,y-f3[2]*d];const mn=this.at(C(e[0],-190,700),C(e[2],-290,890))+5;if(e[1]<mn)e[1]=mn;
     const sh=this.sk*.42*(d/420),jx=sh?Math.sin(this.time*61)*sh:0,jy=sh?Math.cos(this.time*47)*sh:0;e=[e[0]+r[0]*jx,e[1]+jy,e[2]+r[2]*jx];const cx=(A.x0+A.x1)/2,cyy=(A.y0+A.y1)/2,n=Math.max(4,d*(.08+.24*sm(1.8,3.4,z))),far=5200,P=G3.frustum(-cx/F0*n,(v.w-cx)/F0*n,-(v.h-cyy)/F0*n,cyy/F0*n,n,far),V=G3.view(r,u,f3,e);Object.assign(c,{vp:G3.mul(P,V),e,f:f3,u,r,d,cx,cy:cyy,F:F0,zz:z,phi})}
+  /* the camera goes where the shooting is, stays while it lasts, and leans in */
+  chase(dt){const c=this.cam;this.glanceT=(this.glanceT||0)-dt;if(this.glanceT<=0){this.glanceT=.6;this.stay=(this.stay||0)-.6;const L=[...this.units.values()].filter(r=>r.u.hp>0),hot=r=>this.time-(r.shot||-9)<2.5?2:r.u.tg&&!r.u.rout?1:0,near=(x,z)=>{let w=0;for(const r of L){const d=hyp(r.X-x,r.Z-z);if(d<125)w+=hot(r)*(1-d/170)}return w};
+      if(L.length){let b=null,m=.4;for(const r of L){const w=near(r.X,r.Z)*(r.u.s?.9:1);if(w>m){m=w;b=r}}
+        const was=this.fightAt&&this.stay>0?near(this.fightAt[0],this.fightAt[1]):0;
+        if(b&&(was<.8||m>was*1.7)){let X=0,Y=0,W=0;for(const r of L){const d=hyp(r.X-b.X,r.Z-b.Z);if(d<115){const w=.4+hot(r);X+=r.X*w;Y+=r.Z*w;W+=w}}this.fightAt=[X/W,Y/W+6,this.sea?1.7:2.35];this.stay=5}
+        else if(!b){let X=0,Y=0,n=0;for(const r of L)if(!r.u.s){X+=r.X;Y+=r.Z;n++}if(n)this.fightAt=[X/n,Y/n-40,1.35]}}}
+    if(this.fightAt){const k=1-Math.exp(-dt*.9);c.tx=ease(c.tx,this.fightAt[0],k);c.ty=ease(c.ty,this.fightAt[1],k);c.tz=ease(c.tz,this.fightAt[2],k)}}
   P(x,y,h=0){return this.P3(x,this.at(x,y)+h,y)}
   P3(x,Y,z){const m=this.cam.vp,w=m[3]*x+m[7]*Y+m[11]*z+m[15],v=this.v;return[((m[0]*x+m[4]*Y+m[8]*z+m[12])/w*.5+.5)*v.w,(.5-(m[1]*x+m[5]*Y+m[9]*z+m[13])/w*.5)*v.h,w>0?this.cam.F/w:0]}
   Q(X,Y){const c=this.cam;if(!c.f)return[c.x,c.y];const a=(X-c.cx)/c.F,b=(c.cy-Y)/c.F,d=[0,1,2].map(i=>c.f[i]+c.r[i]*a+c.u[i]*b);let h=0,x=260,z=410;for(let i=0;i<6;i++){const t=d[1]<-.02?(h-c.e[1])/d[1]:3000;x=c.e[0]+d[0]*t;z=c.e[2]+d[2]*t;h=ease(h,this.ground(C(x,-190,700),C(z,-290,890)),.8)}return[x,z]}

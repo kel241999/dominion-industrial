@@ -28,7 +28,7 @@ const LOOK=ARMS.look=[
  [[0x2a3c68,0x6f8fb4,0xe8e2d0,'kepi'],[0x2a3c68,0x6f8fb4,0xe8e2d0,'slouch'],[0x7c7046,0x746842,0x5c5030,'brodie'],[0x71694a,0x6b6346,0x54503a,'m1']]];
 /* shades of skin in the ranks: from the first nation to the last */
 const SKIN=[0xe0b391,0xc98f68,0xa8714a,0x7c4d32,0x5a3826],MIX=[[0,0,0,1],[0,0,1,3],[0,0,1],[0,0,0],[0,0,1],[1,1,0],[1,1,2],[0,0,0],[0,0,0],[4,3,4],[1,1,2],[1,2,1],[2,3,2],[1,1,1],[1,1,1],[1,1,1],[1,2,2],[4,4,3],[2,2,1,3],[0,0,0,1]];
-ARMS.skins=(n,year)=>n.i===19&&n.emancipated&&year>=1862?[0,0,3,4,1]:MIX[n.i]||[0,1];ARMS.SKIN=SKIN;
+ARMS.skins=(n,year)=>hid(n)===19&&n.emancipated&&year>=1862?[0,0,3,4,1]:(typeof made==="function"&&made()?null:MIX[n.i])||[0,1,2,3];ARMS.SKIN=SKIN;
 ARMS.period=y=>y<1880?0:y<1914?1:y<1936?2:3;
 /* ---------- hats ---------- */
 const HAT={

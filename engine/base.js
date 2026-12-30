@@ -7,7 +7,7 @@ D.spline=function(P){const pts=[];for(let i=0;i<P.length-1;i++){const a=P[Math.m
 D.along=(P,s)=>{if(s<=0)return[P.pts[0][0],P.pts[0][1],Math.PI/2];let i=1;while(i<P.len.length-1&&P.len[i]<s)i++;const a=P.pts[i-1],b=P.pts[i],t=(s-P.len[i-1])/Math.max(.01,P.len[i]-P.len[i-1]);return[a[0]+(b[0]-a[0])*Math.min(1,t),a[1]+(b[1]-a[1])*Math.min(1,t),Math.atan2(b[1]-a[1],b[0]-a[0])]};
 D.fieldScale=1;
 /* what the player chose, kept on this device. grade: 'era' follows the date, the others stay put */
-const KEY='dominion.industrial.settings',d={quality:'Auto',grade:'era',sound:true,music:true,volume:70,cinema:true,combat3d:true,reduced:false,speed:1};
+const KEY='dominion.industrial.settings',d={quality:'Auto',grade:'era',sound:true,music:true,volume:70,cinema:true,letters:'wait',combat3d:true,reduced:false,speed:1};
 try{Object.assign(d,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 try{if(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches)d.reduced=true}catch(e){}
 D.display=d;D.keepDisplay=()=>{try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}};

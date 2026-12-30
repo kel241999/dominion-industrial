@@ -187,7 +187,7 @@ function drawAtlas(g,sliding){
  for(const n of sim.live().sort((a,b)=>(b===me)-(a===me))){
  const c=G.land[n.cap];if(!visible(c))continue;
  const color=n===me?'#ffdb88':'#fff8df',dy=tilted&&scale>.46?-15*scale-8:-9;
- label(c,(n===me?'★ ':'')+n.name,dy,scale<.5?'bold 11px Georgia':'bold 15px Georgia',color,n===me);
+ label(c,(n===me?'★ ':'')+n.name,dy,scale<.5?'bold 11px Barlow Condensed,Arial Narrow,sans-serif':'bold 15px Barlow Condensed,Arial Narrow,sans-serif',color,n===me);
  if(scale>.78)label(c,n.city,dy-16,'12px system-ui','#fff6db',false)
  }
  if(scale>.74){
@@ -196,8 +196,8 @@ function drawAtlas(g,sliding){
  const r=S.R[c.r];
  // At regional scale prioritize the selected province and home territory.
  if(!r.island&&sliding&&scale<1.85&&r.id!==selected&&r.owner!==me.i&&r.owner!==-1)continue;
- if(r.island&&scale>1)label(c,S.N[r.owner]?.name||'Independent',-16*scale-6,'bold 11px Georgia','#ffe3a8',false);
- label(c,r.nm,16*scale+7,'bold 12px Georgia','#fff4d4',false)
+ if(r.island&&scale>1)label(c,S.N[r.owner]?.name||'Independent',-16*scale-6,'bold 11px Barlow Condensed,Arial Narrow,sans-serif','#ffe3a8',false);
+ label(c,r.nm,16*scale+7,'bold 12px Barlow Condensed,Arial Narrow,sans-serif','#fff4d4',false)
  }
  }
 }

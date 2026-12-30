@@ -67,7 +67,7 @@ void main(){vec2 uv=(vW.xz-uPR.xy)*uPR.zw;vec4 m=texture(uMask,uv);if(m.r<.5||an
  vec3 c=lit(b,N,vW,ro,.0,mix(.55,1.,h.b),0.);c*=mix(.66,1.,h.b);
  o=vec4(fin(haze(c,vW)),1.);}`;
 const FS_TIDE=`in vec3 vW;uniform sampler2D uPaint,uKind,uMask;uniform vec4 uSe;
-void main(){float t=uCam.w;vec2 p=vW.xz,uv=(p-uPR.xy)*uPR.zw;bool in0=all(lessThan(abs(uv-.5),vec2(.4995)));vec4 m=in0?texture(uMask,uv):vec4(0.,1.,0.,0.);float d=length(uCam.xyz-vW),far=smoothstep(3200.,420.,d),near=smoothstep(900.,160.,d);
+void main(){float t=uCam.w;vec2 p=vW.xz,uv=(p-uPR.xy)*uPR.zw;bool in0=all(lessThan(abs(uv-.5),vec2(.4995)));vec4 m=in0?texture(uMask,uv):vec4(0.,1.,0.,0.);vec2 ed=min(uv,1.-uv)/uPR.zw;float rim=in0?smoothstep(2.,70.,min(ed.x,ed.y)):0.;m.g=mix(1.,m.g,rim);float d=length(uCam.xyz-vW),far=smoothstep(3200.,420.,d),near=smoothstep(900.,160.,d);
  float dist=m.g*70.,n0=texture(uAlb,vec3(p*.0042+t*.0008,10.)).a,n1=texture(uAlb,vec3(p*.017-t*.0022,10.)).a,n2=texture(uAlb,vec3(p*.061+t*.004,10.)).a;
  vec2 n=(texture(uNrm,vec3(p*.022-t*.010,3.)).xy+texture(uNrm,vec3(p*.051+vec2(t,-t)*.012,10.)).xy+texture(uNrm,vec3(p*.013+t*.004,10.)).xy-1.5);
  vec3 N=normalize(vec3(n.x*.34*far,1.,n.y*.34*far)),V=normalize(uCam.xyz-vW);
@@ -79,7 +79,7 @@ void main(){float t=uCam.w;vec2 p=vW.xz,uv=(p-uPR.xy)*uPR.zw;bool in0=all(lessTh
  float wv=fract(dist*.105+t*.055+n1*.7),surf=smoothstep(.72,.98,wv)*smoothstep(15.,1.5,dist)*smoothstep(.30,.62,n2+.18),lace=smoothstep(3.2,.2,dist+n2*2.4);
  float cap=smoothstep(.70,.80,n2*.55+n1*.55)*.28*near;q=mix(q,(uSkyC.rgb+uSunC.rgb*k*.7)*.62,clamp(surf*.62+lace*.72+cap,0.,.85));
  /* the old chart shows through: rhumb lines, soundings, a compass rose */
- if(in0){vec4 a=texture(uPaint,uv);q=mix(q,q*.35+lin(a.rgb/max(a.a,.01))*.62,a.a*.36);vec4 g=texture(uKind,uv);q=mix(q,lin(g.rgb/max(g.a,.001))*.8,g.a*.7);}
+ if(in0){vec4 a=texture(uPaint,uv);q=mix(q,q*.35+lin(a.rgb/max(a.a,.01))*.62,a.a*.36*rim);vec4 g=texture(uKind,uv);q=mix(q,lin(g.rgb/max(g.a,.001))*.8,g.a*.7);}
  o=vec4(fin(haze(q,vW)),1.);}`;
 /* ================= the map ================= */
 class Atlas{
@@ -129,7 +129,7 @@ class Atlas{
  chart(g){/* sea chart under the water */
   const O=[[G.W*.5,G.H*.5]];g.save();g.strokeStyle='#cfe3dc';g.lineWidth=.8;for(const[x,y]of[[G.W*.12,G.H*.1],[G.W*.88,G.H*.9]]){g.globalAlpha=.42;for(let i=0;i<32;i++){const a=i/32*TAU;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*2600,y+Math.sin(a)*2600);g.stroke()}}
   for(let i=1;i<14;i++){g.globalAlpha=.5;g.beginPath();g.moveTo(0,G.H*i/14);g.lineTo(G.W,G.H*i/14);g.moveTo(G.W*i/10,0);g.lineTo(G.W*i/10,G.H);g.stroke()}
-  /* a rose where the sea is widest */let best=[0,60,60];for(let y=70;y<G.H-60;y+=26)for(let x=70;x<G.W-60;x+=26){let d=1e9;for(const c of G.land)d=Math.min(d,Math.hypot(c.x-x,c.y-y));d=Math.min(d,x+30,y+30,G.W-x+30,G.H-y+30);if(d>best[0])best=[d,x,y]}this.rose=best;const R=Math.min(74,best[0]*.62);g.translate(best[1],best[2]);g.globalAlpha=1;for(let i=0;i<16;i++){const a=i/16*TAU,r=i%4===0?R:i%2===0?R*.72:R*.46,w=R*.10;for(const s of[-1,1]){g.beginPath();g.moveTo(Math.cos(a)*r,Math.sin(a)*r);g.lineTo(Math.cos(a+s*.32)*w*1.6,Math.sin(a+s*.32)*w*1.6);g.lineTo(0,0);g.closePath();g.fillStyle=s<0?'#efe2bd':'#3f5f63';g.fill()}}for(const r of[.80,.86,1.05]){g.beginPath();g.arc(0,0,R*r,0,7);g.strokeStyle='#efe2bd';g.lineWidth=r>1?1.6:.9;g.stroke()}g.font='bold '+R*.24+'px Georgia';g.textAlign='center';g.fillStyle='#fbeec6';g.fillText('N',0,-R*1.10);g.restore()
+  /* a rose where the sea is widest */let best=[0,60,60];for(let y=70;y<G.H-60;y+=26)for(let x=70;x<G.W-60;x+=26){let d=1e9;for(const c of G.land)d=Math.min(d,Math.hypot(c.x-x,c.y-y));d=Math.min(d,x+30,y+30,G.W-x+30,G.H-y+30);if(d>best[0])best=[d,x,y]}this.rose=best;const R=Math.min(74,best[0]*.62);g.translate(best[1],best[2]);g.globalAlpha=1;for(let i=0;i<16;i++){const a=i/16*TAU,r=i%4===0?R:i%2===0?R*.72:R*.46,w=R*.10;for(const s of[-1,1]){g.beginPath();g.moveTo(Math.cos(a)*r,Math.sin(a)*r);g.lineTo(Math.cos(a+s*.32)*w*1.6,Math.sin(a+s*.32)*w*1.6);g.lineTo(0,0);g.closePath();g.fillStyle=s<0?'#efe2bd':'#3f5f63';g.fill()}}for(const r of[.80,.86,1.05]){g.beginPath();g.arc(0,0,R*r,0,7);g.strokeStyle='#efe2bd';g.lineWidth=r>1?1.6:.9;g.stroke()}g.font='bold '+R*.24+'px Barlow Condensed,Arial Narrow,sans-serif';g.textAlign='center';g.fillStyle='#fbeec6';g.fillText('N',0,-R*1.10);g.restore()
  }
  /* ---- borders and map layers, redrawn when something changes hands ---- */
  ink(){
@@ -187,7 +187,7 @@ class Atlas{
  }
  /* ---- the camera follows the same center and scale as the flat map ---- */
  aim(dt=1){
-  const c=this.cam,pn=panel.innerHTML&&W<900&&panel.className!=='chapter'?C(panel.offsetHeight||0,0,H*.6):0,ty=!active?H*(W<900?.44:.5):pn?120+(H-120-68-pn)/2:H/2+18,e=dt>=1?1:1-Math.exp(-dt*7);c.x=cx;c.y=cy;c.s=scale;c.ay+=(ty-c.ay)*e;c.yaw+=(c.tyaw-c.yaw)*(dt>=1?1:1-Math.exp(-dt*9));
+  const c=this.cam,pn=panel.innerHTML&&W<900&&panel.className==='sheet'?C(panel.offsetHeight||0,0,H*.62):0,ty=!active?H*(start.className==='pick'&&W<900?.19:W<900?.40:.5):pn?64+(H-64-62-pn)/2:H/2,e=dt>=1?1:1-Math.exp(-dt*7);c.x=cx;c.y=cy;c.s=scale;c.ay+=(ty-c.ay)*e;c.yaw+=(c.tyaw-c.yaw)*(dt>=1?1:1-Math.exp(-dt*9));
   const fov=.60,F=H/2/Math.tan(fov/2),d=F/c.s,k=Math.log(c.s/.24)/Math.log(3.6/.24),phi=tilted?mix(1.13,.56,sm(0,1,C(k,0,1))):1.45,cyw=Math.cos(c.yaw),syw=Math.sin(c.yaw),co=Math.cos(phi),si=Math.sin(phi),f=[syw*co,-si,-cyw*co],r=[cyw,0,syw],u=G3.cross(r,f),gy=this.H?this.height(c.x,c.y)*sm(.8,2,c.s):0,e2=[c.x-f[0]*d,gy-f[1]*d,c.y-f[2]*d];
   const n=Math.max(2,d*.12),far=7000,ax=W/2,P=G3.frustum(-ax/F*n,(W-ax)/F*n,-(H-c.ay)/F*n,c.ay/F*n,n,far),V=G3.view(r,u,f,e2);Object.assign(c,{vp:G3.mul(P,V),e:e2,f,u,r,d,F,cx:ax,cy:c.ay,phi});
   const R=(W+H)/2/c.s*1.15;this.see=(x,z2,m=0)=>Math.abs(x-c.x)<R+m&&z2-c.y<R*.8+m&&c.y-z2<R*1.9+m}
@@ -224,7 +224,7 @@ function raiseAtlas(){
 }
 function refreshAtlas(){Atlas3?.free();Atlas3=null;atlasTries=0;raiseAtlas()}
 function atlasLoop(now){
- if(!Atlas3)return;requestAnimationFrame(atlasLoop);if(field||document.hidden)return;if(!active)roam(now);
+ if(!Atlas3)return;requestAnimationFrame(atlasLoop);if(field||document.hidden||panel.className==='page'&&W<900)return;if(!active)roam(now);
  const wait=(now-atlasLast)/1000,busy=drag||velocity||flight;if(!busy&&wait<restRate(now))return;const dt=Math.min(busy?.1:.25,wait);atlasLast=now;fly(now);
  try{Atlas3.frame(dt);labels3()}catch(e){console.warn('3D map stopped:',e);Atlas3?.free();printedMap();return}if(!busy)return;pace(dt)
 }
@@ -248,12 +248,12 @@ function labels3(){
  for(const d of S.mail){if(d.a!==me.i&&!(d.b===me.i&&d.k==='march')||d.path.length<2)continue;const P=d.path.map(i=>[G.land[i].x,G.land[i].y]),col=d.a!==me.i?'#ff8466':d.k==='march'?'#ffcf72':'#fff5cc';line(P,2);g.setLineDash([7,6]);g.lineDashOffset=-(A.time*14%13);g.strokeStyle='#0b1a22b0';g.lineWidth=4.6;g.stroke();g.strokeStyle=col;g.lineWidth=2.2;g.stroke();g.setLineDash([]);const v=C(travelled(d),0,1)*(P.length-1),i=Math.min(P.length-2,Math.floor(v)),q=p(P[i][0]+(P[i+1][0]-P[i][0])*(v-i),P[i][1]+(P[i+1][1]-P[i][1])*(v-i),6);if(on(q))seal(g,q[0],q[1]-12,d.k==='march'?'⚔':'✉',col)}
  if(scale>1.7){for(const pass of[0,1]){g.beginPath();for(const e of G.edges){const b=G.cells[e.a],c=G.cells[e.b];if(!b?.land||!c?.land||S.R[b.r].owner===S.R[c.r].owner||!A.see(e.pts[0][0],e.pts[0][1],20))continue;let pen=0;for(const v of e.pts){const q=p(v[0],v[1],.5);if(!q[2]){pen=0;continue}pen?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]);pen=1}}g.lineJoin=g.lineCap='round';g.strokeStyle=pass?'#f3dfa8d0':'#14110bb0';g.lineWidth=pass?1.3:3.6;g.stroke()}}
  const used=[],put=(q,s,font,col,first,dy=0)=>{if(!on(q))return;const f=font+s,L=atlasCache?.labels||labels3.L||(labels3.L=new Map());let w=L.get(f);g.font=font;if(!w){w=g.measureText(s).width/2+5;L.set(f,w)}const x=q[0],y=q[1]+dy;if(!first&&used.some(b=>Math.abs(b.x-x)<w+b.w&&Math.abs(b.y-y)<15))return;used.push({x,y,w});g.strokeStyle='#0a1418d8';g.lineWidth=3.4;g.strokeText(s,x,y);g.fillStyle=col;g.fillText(s,x,y)};g.textAlign='center';g.lineJoin='round';
- for(const n of sim.live().sort((a,b)=>(b===me)-(a===me)||sim.own(b.i).length-sim.own(a.i).length)){const c=G.land[n.cap],q=p(c.x,c.y,scale>.5?11:4);if(!on(q))continue;const s=C(11+scale*5,12,19)|0;put(q,(n===me?'★ ':'')+n.name,'bold '+s+'px Georgia',n===me?'#ffdb88':sim.war(me.i,n.i)?'#ffb39a':'#fff8df',n===me,-6);if(scale>.8)put(q,n.city+' · '+n.army+' reg.','12px system-ui','#f1e6c8',false,9)}
+ for(const n of sim.live().sort((a,b)=>(b===me)-(a===me)||sim.own(b.i).length-sim.own(a.i).length)){const c=G.land[n.cap],q=p(c.x,c.y,scale>.5?11:4);if(!on(q))continue;const s=C(11+scale*5,12,19)|0;put(q,(n===me?'★ ':'')+n.name.toUpperCase(),'bold '+s+'px Barlow Condensed,Arial Narrow,sans-serif',n===me?'#ffdb88':sim.war(me.i,n.i)?'#ffb39a':'#fff8df',n===me,-6);if(scale>.8)put(q,n.city+' · '+n.army+' reg.','500 13px Barlow,system-ui','#f1e6c8',false,9)}
  for(const r of S.R)if(r.owner===-1&&scale>.4){const c=G.land[r.id],q=p(c.x,c.y,3);if(on(q)){g.fillStyle='#ffeda6';g.strokeStyle='#0a1418d8';g.lineWidth=2.4;g.beginPath();g.arc(q[0],q[1],3.2,0,7);g.stroke();g.fill()}}
- if(scale>.95)for(const c of G.land){const r=S.R[c.r];if(S.N[r.owner]?.cap===c.r)continue;if(!r.island&&scale<1.5&&r.id!==selected&&r.owner!==me.i&&r.owner!==-1)continue;const q=p(c.x,c.y,2);put(q,r.nm,'bold 12px Georgia','#fbf0d0',r.id===selected,18)}
+ if(scale>.95)for(const c of G.land){const r=S.R[c.r];if(S.N[r.owner]?.cap===c.r)continue;if(!r.island&&scale<1.5&&r.id!==selected&&r.owner!==me.i&&r.owner!==-1)continue;const q=p(c.x,c.y,2);put(q,r.nm,'bold 12px Barlow Condensed,Arial Narrow,sans-serif','#fbf0d0',r.id===selected,18)}
  if(S.arrived&&S.arrived.id!=null){const c=G.land[S.arrived.id],q=p(c.x,c.y,8);if(on(q))seal(g,q[0],q[1]-16,'⚔','#ff8466')}
  frame3(g)
 }
-function seal(g,x,y,t,col){g.beginPath();g.arc(x,y,13,0,7);g.fillStyle='#0f1e27ee';g.fill();g.strokeStyle=col;g.lineWidth=1.6;g.stroke();g.fillStyle=col;g.font='bold 15px Georgia';g.textAlign='center';g.fillText(t,x,y+5)}
+function seal(g,x,y,t,col){g.beginPath();g.arc(x,y,13,0,7);g.fillStyle='#0f1e27ee';g.fill();g.strokeStyle=col;g.lineWidth=1.6;g.stroke();g.fillStyle=col;g.font='bold 15px Barlow Condensed,Arial Narrow,sans-serif';g.textAlign='center';g.fillText(t,x,y+5)}
 /* a chart maker's margin: ticks that slide with the map, and a needle that knows north */
-function frame3(g){const top=Math.max(112,(hud.offsetHeight||112)+3),x0=5,y1=H-(W<900?66:8),step=60*scale<16?240:60*scale<40?120:60;g.strokeStyle='#e8cf9466';g.lineWidth=1;g.beginPath();for(let y=Math.floor((cy-H/scale)/step)*step;y<cy+H/scale;y+=step){const s=Atlas3.cam.cy+(y-cy)*scale*Math.sin(Atlas3.cam.phi);if(s>top+8&&s<y1-6){g.moveTo(x0,s);g.lineTo(x0+(y%(step*2)?5:10),s);g.moveTo(W-x0,s);g.lineTo(W-x0-(y%(step*2)?5:10),s)}}g.stroke();g.strokeStyle='#e8cf943d';g.strokeRect(x0-1.5,top,W-2*x0+3,y1-top);const a=Atlas3.cam.yaw;if(Math.abs(a)>.03||scale>1){const X=30,Y=top+30;g.save();g.translate(X,Y);g.beginPath();g.arc(0,0,17,0,7);g.fillStyle='#0f1c23d8';g.fill();g.strokeStyle='#c79a52';g.lineWidth=1.4;g.stroke();g.rotate(-a);g.fillStyle='#e2553b';g.beginPath();g.moveTo(0,-13);g.lineTo(4,0);g.lineTo(-4,0);g.fill();g.fillStyle='#efe2bd';g.beginPath();g.moveTo(0,13);g.lineTo(4,0);g.lineTo(-4,0);g.fill();g.restore()}}
+function frame3(g){const top=Math.max(58,(hud.offsetHeight||58)+2);const a=Atlas3.cam.yaw;if(Math.abs(a)>.03||scale>1){const X=W-31,Y=top+31;g.save();g.translate(X,Y);g.beginPath();g.arc(0,0,17,0,7);g.fillStyle='#0f1c23d8';g.fill();g.strokeStyle='#c79a52';g.lineWidth=1.4;g.stroke();g.rotate(-a);g.fillStyle='#e2553b';g.beginPath();g.moveTo(0,-13);g.lineTo(4,0);g.lineTo(-4,0);g.fill();g.fillStyle='#efe2bd';g.beginPath();g.moveTo(0,13);g.lineTo(4,0);g.lineTo(-4,0);g.fill();g.restore()}}

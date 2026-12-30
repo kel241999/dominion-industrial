@@ -10,5 +10,6 @@ module.exports=function(opts={}){
  const files=[...fs.readFileSync(path.join(__dirname,'index.html'),'utf8').matchAll(/<script src="([^"?]+)/g)].map(m=>m[1]);
  for(const f of files)vm.runInContext(fs.readFileSync(path.join(__dirname,f),'utf8'),ctx,{filename:f});
  const run=c=>vm.runInContext(c,ctx);
+ /* the older suites were written for the real powers */if(!opts.own)run("setup.world='real';seed='Iron Dawn';newWorld(0,seed,false)");
  return{ctx,run,els,store,files}
 };

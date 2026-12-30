@@ -46,6 +46,7 @@ const atlas=[
 'State|Pennsylvania|Virginia|New York|Massachusetts|Maryland|Kentucky|Georgia|Tennessee|Vermont|North Carolina|South Carolina|Connecticut|Rhode Island|New Hampshire|New Jersey|Delaware'
 ].map(line=>line.split('|'));
 function nameRegions(){
+ if(made())return;
  for(const n of S.N){
   const [kind,...names]=atlas[n.i], cells=S.R.filter(r=>r.core===n.i);
   const seat=cells.find(r=>r.nm===n.city)||cells.find(r=>r.id===n.cap)||cells[0];
@@ -65,16 +66,18 @@ function nameRegions(){
  }
 }
 function bind(s){s.S.mail??=[];s.S.N.forEach(modernize);sim=s;S=s.S;G=s.G;me=s.me;selected=me.cap;nameRegions();initRoutes();civicInit();initCourts();influenceInit();initCentury();initAge()}
-function newWorld(i,seed='Iron Dawn',legacy=false){
- const s=D.newGame({seed,shape:10,me:-1}),a=s.S;
+function newWorld(i,seed='Iron Dawn',legacy=false,rules=null){
+ const own=rules?.world==='own',s=D.newGame({seed,shape:own?-2:10,me:-1}),a=s.S;
+ if(rules)a.rules={...rules};
  a.me={n:i};a.tax=2;a.mo=0;a.events=[];a.log=[];a.trades=[];a.goal=false;
  for(const n of a.N){
  let [name,city,gov,brief,mills,army,fleet]=powers[n.i];
+ if(own){name=n.name;city=s.S.R[n.cap].nm;gov='';brief='';n.short=n.name}
  Object.assign(n,{name,city,gov,brief,mills,army,fleet,cash:125,coal:15,iron:12,grain:24,stab:70,approval:63,mines:2,farms:3,roads:1,gun:1,horse:1,steam:0,rail:0,rights:0,school:0,research:0});
- for(const r of s.own(n.i)){r.nm=r.id===n.cap?city:'';r.res=r.farm>1?'Grain':r.mine>.42?'Coal':'Iron';r.fort=r.id===n.cap?2:0}
+ for(const r of s.own(n.i)){if(!own)r.nm=r.id===n.cap?city:'';r.res=r.farm>1?'Grain':r.mine>.42?'Coal':'Iron';r.fort=r.id===n.cap?2:0}
  }
- for(let [x,y] of [[0,1],[1,2]])a.wars.push({A:[x],B:[y],since:0});
- for(let [x,y] of [[0,2],[1,5]])s.P(x,y).al=1;
+ if(!own)for(let [x,y] of [[0,1],[1,2]])a.wars.push({A:[x],B:[y],since:0});
+ if(!own)for(let [x,y] of [[0,2],[1,5]])s.P(x,y).al=1;
  bind(s);openFrontiers();delete S.routes;initRoutes();if(!legacy){chartIslands();return startCentury()}log('The Second Coalition fights France. Select a province or open the cabinet to issue orders.');
 }
 function log(t){S.log.unshift(sim.date()+' • '+t);S.log.length=Math.min(60,S.log.length)}
@@ -155,8 +158,9 @@ function advance(){
  }
  if(S.mo===48&&S.N[9].alive){S.N[9].name='Haiti';S.N[9].gov='Independent state'}
  if(S.mo===11&&S.N[19].alive){S.N[19].city='Washington'}
- if(events[S.mo])S.events.push(events[S.mo]);
- else if(S.mo%(S.epoch?24:9)===0&&!(S.age?.queue.length))S.events.push(sim.r.pick([events[2],events[12]]));
+ if(S.epoch)affairsMonth();
+ else if(events[S.mo])S.events.push(events[S.mo]);
+ else if(S.mo%9===0)S.events.push(sim.r.pick([events[2],events[12]]));
  civicTurn();politicalTurn();if(S.epoch)ageTurn();
  if(!me.alive||me.stab<=0||me.cash< -150)S.over='Your government has fallen.';
  if(!S.goal&&budget(me).active>=8&&me.steam&&me.stab>=60&&me.cash>=250){S.goal=true;log('Industrial power achieved. Your campaign continues.')}
@@ -301,7 +305,7 @@ const slaveryLaws={
  19:'Some US states, including Virginia and Georgia'
 };
 function abolish(n){
- if(!slaveryLaws[n.i]||n.emancipated)return;
+ if(!slaveLand(n)||n.emancipated)return;
  n.emancipated=sim.year();if(n===me)S.civic.legal=C(S.civic.legal+10,0,100);
  n.stab=C(n.stab-4,0,100);
  if(S.epoch)setFree(n,n===me?'Decree':'Law');
@@ -309,7 +313,7 @@ function abolish(n){
  return 'Emancipation enacted';
 }
 function abolitionTurn(n){
- if(!slaveryLaws[n.i]||n.emancipated||S.mo%12)return;
+ if(!slaveLand(n)||n.emancipated||S.mo%12)return;
  if(n!==me){if(S.epoch?false:sim.r.chance(.025+.025*Math.min(3,n.rights)))return abolish(n)}
  n.stab=Math.max(0,n.stab-1);
  if(n===me)log('Enslaved people resist bondage. Abolitionists petition the government. Stability −1.');
@@ -338,13 +342,13 @@ const bills={
 };
 function civicInit(){
  S.culture??={fame:0,total:0};
- S.civic??={staff:{},laws:{},race:slaveryLaws[me.i]&&!me.emancipated?28:5,legal:8,tax:0,lobby:0,mode:'Representative'};
+ S.civic??={staff:{},laws:{},race:slaveLand(me)&&!me.emancipated?28:5,legal:8,tax:0,lobby:0,mode:'Representative'};
 }
 function chambers(){
  const c=S.civic;
- if(S.epoch&&me.i===1)return ['Second Republic','National Assembly'];
- if(me.i===1&&c.laws.charter)return ['Constitutional legislature','Corps législatif','Sénat conservateur'];
- return assemblies[me.i]||(c.laws.charter&&c.mode==='Representative'?['National legislature','Elected assembly']:['Government','Council of state'])
+ if(S.epoch&&hid(me)===1)return ['Second Republic','National Assembly'];
+ if(hid(me)===1&&c.laws.charter)return ['Constitutional legislature','Corps législatif','Sénat conservateur'];
+ return (!made()&&assemblies[me.i])||(c.laws.charter&&c.mode==='Representative'?['National legislature','Elected assembly']:['Government','Council of state'])
 }
 function votes(){
  const c=S.civic;
@@ -395,7 +399,7 @@ function civicTurn(){
  const before=tension();
  c.tax=C(c.tax+(S.tax===3?4:S.tax===1?-5:-2),0,100);
  c.legal=C(c.legal+(l.sedition?3:0)+(me.approval<40?2:0)-(l.jury?1:0)-(l.charter&&c.mode==='Representative'?1:0),0,100);
- c.race=C(c.race+(slaveryLaws[me.i]&&!me.emancipated&&S.mo%3===0?1:0)-(l.equality?2:me.emancipated?1:0),0,100);
+ c.race=C(c.race+(slaveLand(me)&&!me.emancipated&&S.mo%3===0?1:0)-(l.equality?2:me.emancipated?1:0),0,100);
  if(l.pressLaw&&!l.sedition&&S.mo%3===0)me.approval=Math.min(100,me.approval+2);
  if(c.draft?.due===S.mo)log(bills[c.draft.k][0]+' ready for a vote in Cabinet.');
  if(!c.war){
@@ -459,23 +463,23 @@ function initCourts(){
  for(const n of S.N){
  if(n.office)continue;
  const [title,nm,due,heir]=courts[n.i];
- n.office={title,due,heir,term:n.i===19?48:n.i===1?120:0,round:0,mandate:1,shift:[0,0],vice:n.i===19?'Thomas Jefferson':''};
+ n.office={title,due,heir,term:hid(n)===19?48:hid(n)===1?120:0,round:0,mandate:1,shift:[0,0],vice:hid(n)===19?'Thomas Jefferson':''};
  n.leader={nm};
- if(n.i===19)n.office.session=14;
- if(n.i===0)n.office.session=30;
- if(n.i===1){
+ if(hid(n)===19)n.office.session=14;
+ if(hid(n)===0)n.office.session=30;
+ if(hid(n)===1){
  n.office.session=12;
  n.office.consuls=[{nm:'Jean-Jacques Cambacérès',due:119},{nm:'Charles-François Lebrun',due:59}];
  }
  // Catch up legacy saves without replaying political effects or consuming RNG.
  while(n.office.due<=S.mo)rotateOffice(n,true);renewConsuls(n);
  while(n.office.session<=S.mo)n.office.session+=sessionLength(n);
- if(n.i===9&&S.mo>=48)n.office.title='Head of state';
- if(n.i===2&&S.mo>=55)n.office.title='Emperor';
+ if(hid(n)===9&&S.mo>=48)n.office.title='Head of state';
+ if(hid(n)===2&&S.mo>=55)n.office.title='Emperor';
  }
  for(const t of Object.values(S.ties||{})){t.la??=S.N[t.a]?.leader?.nm;t.lb??=S.N[t.b]?.leader?.nm}
 }
-function sessionLength(n){return n.i===19?24:n.i===0?84:S.epoch?36:12}
+function sessionLength(n){return hid(n)===19?24:hid(n)===0?84:S.epoch?36:12}
 function incumbentScore(n){
  return (n===me?influence()+unionSeat():0)+Math.round(.7*n.approval+.3*n.stab)+(n.office.campaign||0)-(n===me?Math.floor(tension()/8):0)-Math.max(0,n.office.mandate-2)*8
 }
@@ -508,11 +512,13 @@ function rotateOffice(n,legacy=false){
  if(!legacy&&(n===me||n!==me&&sim.P(n.i,me.i)?.al))log(n.name+' · '+(stays?old+' retained office.':o.title+' '+n.leader.nm+' succeeded '+old+'.'));
 }
 function nominee(r,type){
+ if(made())return ownName('nominee'+r+'/'+type+'/'+S.mo);
  const first=type===2?['Louis','Pierre','Jean','Charles','Jacques','Henri']:['William','Henry','Charles','James','John','Samuel'];
  const last=type===2?['Mercier','Laurent','Bernard','Leroux','Duval','Lefèvre','Martin']:['Brooks','Hale','Reed','Cole','Morgan','Hayes','Ward'];
  return first[(r+type)%6]+' '+last[(r*3+type)%7]
 }
 function royalSuccessor(i,r){
+ if(made())return ownName('heir'+i+'/'+r);
  const names=['Albert','Henri','Karl','Wilhelm','Nikolai','Alfonso','Pedro','Gustav','Christian','Laurent','Mehmed','Abbas','Madhav Rao','Yong','Tokugawa Haru','Yi Jun','Rama','Osei','Moulay Ali'];
  return names[i]+' '+(r+4)
 }
@@ -527,14 +533,14 @@ function renewConsuls(n){
 }
 function officeTurn(n){
  const o=n.office;
- if(!S.epoch&&n.i===9&&S.mo>=48)o.title='Head of state';
- if(n.i===2&&S.mo>=55)o.title='Emperor';
- if(n.i===19&&S.mo===o.due-4&&n===me)log('Presidential term ends in March. Review the ticket in Cabinet.');
+ if(!S.epoch&&hid(n)===9&&S.mo>=48)o.title='Head of state';
+ if(hid(n)===2&&S.mo>=55)o.title='Emperor';
+ if(hid(n)===19&&S.mo===o.due-4&&n===me)log('Presidential term ends in March. Review the ticket in Cabinet.');
  if(S.mo>=o.due)rotateOffice(n);renewConsuls(n);
  if(S.mo>=o.session){
  const change=C(Math.round((n.approval-55)/3),-15,12);
- o.shift=[change,n.i===19?Math.round((o.shift[1]*2+change)/3):0];
- if(n.i===1)o.shift[0]=Math.round(change/5);
+ o.shift=[change,hid(n)===19?Math.round((o.shift[1]*2+change)/3):0];
+ if(hid(n)===1)o.shift[0]=Math.round(change/5);
  o.session+=sessionLength(n);
  if(n===me)log(chambers()[0]+' · Membership renewed. Check projected votes in Cabinet.')
  }
@@ -563,7 +569,7 @@ function attendance(i,publicity=false){
  return {visitors,income:Math.floor(visitors/25)}
 }
 function bookShow(i){
- const c=S.culture,[type,title,artist,fee,months]=repertoire[i];
+ const c=S.culture,[type,title,artist,fee,months]=showOf(i);
  if(c.show||me.cash<fee)return 'Booking unavailable';
  me.cash-=fee;c.show={i,left:months,paid:fee,visitors:0,gross:0,publicity:false};
  log(artist+' booked for '+title+' in '+me.city+'.');
@@ -572,7 +578,7 @@ function portraits(){
  const s=S.culture.show;
  if(!me.photo||!s||s.publicity||me.cash<10)return;
  s.publicity=true;s.paid+=10;me.cash-=10;
- log('Portraits of '+repertoire[s.i][2]+' circulate in illustrated advertisements.')
+ log('Portraits of '+showOf(s.i)[2]+' circulate in illustrated advertisements.')
 }
 function cultureTurn(){
  const c=S.culture,s=c.show;
@@ -583,7 +589,7 @@ function cultureTurn(){
  const net=s.gross-s.paid;
  c.last=s.i;c.fame=Math.min(60,c.fame+(net>0?4:1));
  if(net>0)me.approval=Math.min(100,me.approval+2);
- c.report=repertoire[s.i][1]+' · '+s.visitors+' visitors · Net '+(net<0?'−':'')+'£'+Math.abs(net);
+ c.report=showOf(s.i)[1]+' · '+s.visitors+' visitors · Net '+(net<0?'−':'')+'£'+Math.abs(net);
  log(c.report);delete c.show
 }
 function photograph(){
@@ -640,11 +646,11 @@ function threat(n){
 function successionCrisis(n){
  const o=n.office,old=n.leader.nm;
  if(o.term){
- const next=n.i===19?o.vice:o.consuls?.[0].nm;
+ const next=hid(n)===19?o.vice:o.consuls?.[0].nm;
  n.leader.nm=next||o.heir;
- if(n.i===19)o.vice='';
+ if(hid(n)===19)o.vice='';
  else if(o.consuls)o.consuls[0].nm=nominee(o.round+5,2);
- if(o.heir===n.leader.nm)o.heir=n.i===19?nominee(o.round+2,0):nominee(o.round+7,2);
+ if(o.heir===n.leader.nm)o.heir=hid(n)===19?nominee(o.round+2,0):nominee(o.round+7,2);
  o.campaign=0;o.retire=false;o.mandate=1;
  for(const [key,t] of Object.entries(S.ties||{}))if(t.a===n.i||t.b===n.i)delete S.ties[key];
  }else rotateOffice(n);
@@ -676,10 +682,10 @@ function chartIslands(){
  if(!powers.length)return;
  const [a,b=a]=powers;
  const plans=[
- ['Crown Island',.16,.36,[[a,'Westhaven','forest'],[b,'Port Est','hills']]],
- ['Isle of Pines',.84,.64,[[b,'Belle Rive','farm'],[a,'Pinewatch','forest']]],
+ ['Crown Island',.16,.36,[[a,'Westhaven','forest'],[b,made()?'Eastport':'Port Est','hills']]],
+ ['Isle of Pines',.84,.64,[[b,made()?'Greenbank':'Belle Rive','farm'],[a,'Pinewatch','forest']]],
  ['Gull Island',.15,.68,[[a,'Gull Island','hills']]],
- ['Île Verte',.85,.31,[[b,'Île Verte','forest']]]
+ [made()?'Green Isle':'Île Verte',.85,.31,[[b,made()?'Green Isle':'Île Verte','forest']]]
  ];
  const water=G.cells.filter(c=>!c.edge&&!c.land&&c.nb.every(j=>!G.cells[j].land)&&
  c.poly.every(([x,y])=>x>6&&x<G.W-6&&y>6&&y<G.H-6));

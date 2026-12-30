@@ -23,20 +23,21 @@ const edition=[
 ];
 function startCentury(){
  S.epoch=1850;S.day=18000;S.mo=600;S.wars=[];S.log=[];
+ if(made())inventWorld();else
  for(const n of S.N){
  const [name,title,nm,heir,y,gov,city]=edition[n.i];
  Object.assign(n,{name,city:city||n.city,gov:gov||n.gov,cash:650,research:65,iron:50,school:1,steam:1,loom:1,aid:1,press:1,rifles:1,shell:1,thresher:1,roads:2});
- if([0,8].includes(n.i))n.emancipated=n.i===0?1834:1848;
+ if([0,8].includes(hid(n)))n.emancipated=hid(n)===0?1834:1848;
  n.leader.nm=nm;
- n.office={title,heir,due:(y-1800)*12+(n.i===19?2:n.i===13?1:0),term:[1,19].includes(n.i)?48:0,round:0,shift:[0,0],mandate:1,vice:n.i===19?'Millard Fillmore':'',nextTitle:[5,6].includes(n.i)?'King':title};
- if([0,1,19].includes(n.i))n.office.session=[660,624,614][[0,1,19].indexOf(n.i)];
+ n.office={title,heir,due:(y-1800)*12+(hid(n)===19?2:hid(n)===13?1:0),term:[1,19].includes(hid(n))?48:0,round:0,shift:[0,0],mandate:1,vice:hid(n)===19?'Millard Fillmore':'',nextTitle:[5,6].includes(hid(n))?'King':title};
+ if([0,1,19].includes(hid(n)))n.office.session=[660,624,614][[0,1,19].indexOf(hid(n))];
  }
- S.civic.race=slaveryLaws[me.i]&&!me.emancipated?28:5;
+ S.civic.race=slaveLand(me)&&!me.emancipated?28:5;
  for(const r of S.R)if(r.owner===-1){
  r.pop=.15+(r.id%11)/20;r.community={price:95+r.id%8*25,army:4+r.id%12};
  }
  initAge();
- log('January 1850 · Independent settlements offer land treaties. Industrial competition begins.');
+ log(made()?'January 1850 · A new century of iron begins. Free settlements offer land treaties.':'January 1850 · Independent settlements offer land treaties. Industrial competition begins.');
 }
 const specialties={
  Health:[
@@ -51,9 +52,9 @@ const specialties={
  ['line','Moving assembly line',1913,550,7200,90,30,3,'engine cars grid','Doubles recruitment batches and accelerates vehicle production.'],
  ['computer','Electronic computers',1946,1250,18500,105,42,5,'grid radio','+£140/month, +15 research and improved broadcasting.']],
  Land:[
- ['minie','Rifled barrels & Minié balls',1850,70,650,16,8,0,'rifles','Longer field range and stronger defensive fire.'],
+ ['minie','Rifled barrels',1850,70,650,16,8,0,'rifles','Longer field range and stronger defensive fire.'],
  ['breech','Breech-loading rifles',1852,115,980,24,10,1,'minie','Faster volleys.'],
- ['repeat','Spencer & Winchester repeaters',1866,210,2200,35,16,1,'breech steel','Metallic cartridges and faster squad fire.'],
+ ['repeat','Lever-action repeaters',1866,210,2200,35,16,1,'breech steel','Metallic cartridges and faster squad fire.'],
  ['powder','Smokeless powder',1884,300,3500,40,16,2,'repeat','Improved infantry effectiveness.'],
  ['bolt','Bolt-action repeating rifles',1886,390,4350,48,20,2,'powder repeat','Improved range and fire rate.'],
  ['armored','Armored vehicles',1900,420,5200,70,20,3,'engine armor','Starts armored vehicle production.'],

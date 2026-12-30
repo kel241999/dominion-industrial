@@ -2,7 +2,7 @@ const vm=require('vm'),h=require('./harness.cjs')(),c=h.ctx,db=h.store;
 vm.runInContext(`
 {
 function check(x,msg){if(!x)throw Error(msg)}
-begin();openView('World');check(panel.innerHTML.includes('Islands'),'menu');
+begin();openView('Industry');check(panel.innerHTML.includes('Islands'),'menu');
 openView('Islands');check(panel.innerHTML.includes('Divided control'),'split islands');
 const ports=()=>S.R.filter(r=>r.island);
 function checkPorts(){

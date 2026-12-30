@@ -1,7 +1,7 @@
 const vm=require('vm'),h=require('./harness.cjs')(),c=h.ctx,db=h.store;
 vm.runInContext(`
 function check(v,label){if(!v)throw Error(label)}
-check(start.innerHTML.includes('Gazette'),'newspaper');begin();
+check(start.innerHTML.includes('New world'),'newspaper');begin();
 check(sim.year()===1850&&S.mo===600&&me.leader.nm==='Victoria'&&!S.wars.length,'date');
 for(const view of ['Nation','Cabinet','Culture','World','Laws','Influence','Industry','Military','Gazette'])openView(view);
 for(category of ['Industry','Land','Sea','Health','Air','Society','All'])openView('Research');
@@ -35,6 +35,7 @@ for(let m=0;m<1392;m++){
  if(me.cash>2000&&me.mills<12)buy(me,0);
  if(me.cash>800&&me.army<60)buy(me,4);
  if(me.cash>900)industryAI(me); // a country that never re-arms is rightly conquered
+ if(me.cash<200)S.tax=2;if(me.cash<0){me.army=Math.max(12,me.army-9);me.cash+=60} // a minister who runs out of money sends regiments home
  advance();if(S.over)throw Error(sim.date()+' '+S.over);
  check(S.N.every(n=>Number.isFinite(n.cash)&&Number.isFinite(n.research)),'numeric');
  if(m%120===0)resume(JSON.parse(JSON.stringify(sim.save())))

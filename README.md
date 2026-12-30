@@ -1,13 +1,17 @@
 # DOMINION: Industrial
 [Play the official build](https://kel241999.github.io/dominion-industrial/)
 
-Lead one of twenty powers from January 1850 into the atomic age. The atlas is generated, the powers are historical, and what they do next is up to you. Amounts, army strengths and vote counts are game values.
+Lead one of twenty countries from January 1850 into the atomic age. Every new world is invented: its map, countries, rulers, flags and cities. The real powers of 1850 are there too, as an option, for a history save. What happens next is up to you. Amounts, army strengths and vote counts are game values.
 
-The clock runs day by day. History suggests, and you decide.
+The clock runs day by day and does not stop for a story. If you play well, you do well.
 
 Plain scripts, no build step. Serve the folder with `python3 -m http.server`. One autosave and four save slots per browser, plus JSON export. Saves from the first and second editions still load.
 
 ## What is in it
+- **Invented worlds** (`world.js`). Twenty countries with their own names, rulers, flags, money and starting strength, on one of nine kinds of map. No real events, no scripted decline.
+- **Affairs of state** (`affairs.js`). Decisions that come from how your country is doing. They wait in the post, and leaving one alone is an answer too.
+- **The interface** (`ui.js`, `ui.css`). A slim bar on top, the clock at your thumb, six doors along the bottom, tabs behind each. Works at 360 pixels, sideways and on a desktop.
+- **Marching** (`dispatch.js`). Armies use real roads, cannot cross neutral ground, and sail only from a coast. A land march is a land battle.
 - **A living 3D atlas** (`atlas3.js`). Relief, seasons, surf, woods, towns that grow, railways with trains, shipping, chimneys, regiments in national dress. Six layers: powers, relief, resources, electricity, strategy, unrest. Devices without WebGL 2 get the printed map (`terrain.js`).
 - **Battles** (`front.js` rules, `front3.js` picture, `arms3.js` models, `battle.js` screen). Muskets and smoke in 1850, trenches in 1916, armor and air power in 1944, ships from frigates to carriers. Shells throw earth and leave craters, houses burn and collapse, vehicles come apart. Tap a unit, then the ground or an enemy. Units you leave alone are led by their officers. You can command the defense when you are invaded.
 - **Weapons and branches.** After 1900, modern artillery, armored vehicles and tanks appear only once researched and paid for. Twelve branches of service, each from its founding date.
@@ -17,10 +21,10 @@ Plain scripts, no build step. Serve the folder with `python3 -m http.server`. On
 - **Slavery and its end.** Where it was legal in 1850 it earns money, has a market, and has a cost in resistance, escapes, parted families and war. Free birth law, compensation, immediate act, decree or war proclamation, followed by Reconstruction.
 - **A day clock** (`clock.js`). Real calendar, leap years and weekdays. Pay and research arrive daily, couriers and armies land on the day they are due, works finish on their date. Five speeds, one day, or one month at a time.
 - **History as an offer** (`course.js`). Three settings: as it happened, suggested, or unwritten. Every letter can be answered with history's choice, another, or your own way. Change the form of government, rename the country, set your own ambitions. In the suggested and unwritten worlds great wars, panics and revolutions come from the state of the world, not from a date.
-- **A century of turning points** (`annals.js`, `works.js`). Eighty researched events for all twenty powers, thirty-two inventions, fifteen great works that stand on the 3D map, fourteen laws, and what was on at the theater that year.
+- **A century of turning points, in the history mode** (`annals.js`, `works.js`). Eighty researched events for all twenty powers, thirty-two inventions, fifteen great works that stand on the 3D map, fourteen laws, and what was on at the theater that year.
 - **Orbit** (`orbit.js`, `orbitview.js`). DOMINION's orbit desks set back to the age of brass: a globe wrapped in your atlas with weather and lamplit cities, the Moon in its true phase for the date, an orrery whose planets stand where they really stood, and the Milky Way once a mirror is big enough to see it. Build observatories and be first to find what was up there. Then six rocket steps, from a sum on paper to people on the Moon, which take research teams, scientists and allied research partners. Being first pays in pride and money.
-- **A front door** (`menu.js`). Title over the living atlas, campaign setup, save slots, an almanac of what really happened, medals, past governments, a ledger that charts the century, and settings for picture, sound, play and comfort.
-- **A story in ten chapters** (`story.js`). Letters arrive, each with a choice. Leave them and the cabinet decides for you.
+- **A front door** (`ui.js`, `menu.js`). Title over the living atlas, a new world with the country you pick on the map behind it, save slots, an almanac, medals, past governments, a ledger that charts the century, and settings for picture, sound, play and comfort.
+- **Ten chapters, in the history mode** (`story.js`). Letters arrive, each with a choice. Leave them and the cabinet decides for you.
 - **Rivals that think.** They weigh odds before a war, pick reachable targets, sue for peace, form pacts against the strongest power, trade, build what they lack and send you offers and ultimatums.
 
 ## Fact and invention
