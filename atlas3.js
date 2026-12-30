@@ -217,17 +217,21 @@ D.Atlas3=Atlas;
 let atlasLast=0,atlasSkip=0,atlasTries=0;
 let atlasLost=0;
 /* when the graphics card gives up for good, the printed map takes over at once, so the screen is never blank */
-function printedMap(){Atlas3=null;if(field)return;if(atlasCache?.sheet?.style)atlasCache.sheet.style.display='block';draw()}
+function printedMap(){Atlas3=null;if(field)return;draw();if(atlasCache?.sheet?.style)atlasCache.sheet.style.display='block'}
 function raiseAtlas(){
  if(atlasLost>3||Atlas3||!D.Atlas3||!D.display.combat3d||typeof requestAnimationFrame!=='function'||!D.G3?.gl&&atlasTries>2)return;
- try{if(!D.G3.init(1)){if(!D.G3.err&&atlasTries<60){atlasTries++;setTimeout(raiseAtlas,16)}return}mountGL();Atlas3=new D.Atlas3();Atlas3.res=glRes;D.G3.onlost=()=>{Atlas3=null;War3=null;atlasLost++;if(!field)printedMap();setTimeout(()=>{atlasTries=0;if(field)raise(false);else raiseAtlas()},500)};if(atlasCache?.sheet?.style)atlasCache.sheet.style.display='none';requestAnimationFrame(atlasLoop)}catch(e){console.warn('3D map unavailable:',e);printedMap()}
+ try{if(!D.G3.init(1)){if(!D.G3.err&&atlasTries<60){atlasTries++;setTimeout(raiseAtlas,16)}return}mountGL();Atlas3=new D.Atlas3();Atlas3.res=glRes;D.G3.onlost=()=>{Atlas3=null;War3=null;atlasLost++;if(!field)printedMap();setTimeout(()=>{atlasTries=0;if(field)raise(false);else raiseAtlas()},500)};if(atlasCache?.sheet?.style){/* the printed map would hold twenty megabytes for nothing */const q=atlasCache.sheet;q.remove?.();q.width=q.height=1;atlasCache.sheet=null;atlasCache.key=null;atlasCache.mounted=false}stir();requestAnimationFrame(atlasLoop)}catch(e){console.warn('3D map unavailable:',e);printedMap()}
 }
 function refreshAtlas(){Atlas3?.free();Atlas3=null;atlasTries=0;raiseAtlas()}
 function atlasLoop(now){
  if(!Atlas3)return;requestAnimationFrame(atlasLoop);if(field||document.hidden)return;if(!active)roam(now);
- const dt=Math.min(.1,(now-atlasLast)/1000),busy=drag||velocity||flight;if(!busy&&(D.display.reduced?dt<.24:dt<.028))return;atlasLast=now;fly(now);
+ const wait=(now-atlasLast)/1000,busy=drag||velocity||flight;if(!busy&&wait<restRate(now))return;const dt=Math.min(busy?.1:.25,wait);atlasLast=now;fly(now);
  try{Atlas3.frame(dt);labels3()}catch(e){console.warn('3D map stopped:',e);Atlas3?.free();printedMap();return}if(!busy)return;pace(dt)
 }
+/* Nobody looks at every frame of a map that stands still. The picture rests a little more the longer nothing is touched. */
+let stirred=0;const stir=()=>{stirred=typeof performance!=='undefined'?performance.now():0};
+if(typeof addEventListener==='function')for(const k of['pointerdown','pointermove','wheel','keydown','resize'])addEventListener(k,stir,{passive:true});
+function restRate(now){const q=now-stirred;if(D.display.reduced)return q<3000?.12:.5;if(!active)return q<60000?.030:.060;return q<4000?.028:running?(q<60000?.040:.066):q<15000?.066:q<60000?.125:.5}
 /* behind the title the camera wanders from capital to capital */
 let roamAt=null;
 function roam(now){if(D.display.reduced||typeof start==='undefined'||start.className!=='main'){return}const L=sim.live(),n=L.length;if(!n)return;roamAt??={t:now,a:0};const T=26000,u=((now-roamAt.t)%T)/T,i=Math.floor((now-roamAt.t)/T),A=G.land[L[(i*7)%n].cap],B=G.land[L[((i+1)*7)%n].cap],e=u<.62?0:(k=>k*k*(3-2*k))((u-.62)/.38);cx=A.x+(B.x-A.x)*e+Math.sin(now*.00006)*5;cy=A.y+(B.y-A.y)*e;scale=(W<700?2.1:2.7)*(1-.5*Math.sin(Math.PI*e))*(1+.10*Math.sin(now*.00011));Atlas3.cam.tyaw=Math.sin(now*.00005)*.5}
