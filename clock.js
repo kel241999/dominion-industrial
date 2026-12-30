@@ -18,7 +18,7 @@ function dayStep(){
  if(S.dom>=L){S.dom=0;advance();S.daily=0;return'month'}
  deliver();if(!S.arrived){frontierTurn();if(!S.arrived)routesTurn()}
  for(const n of sim.live()){finishWorks(n);if(S.epoch)finishGreat(n);if(n!==me&&S.epoch&&turnDay(n)===S.dom)statecraft(n)}
- if(S.epoch&&S.age){storyTurn();othersTurn();dayOfWorld()}
+ if(S.epoch&&S.age){storyTurn();othersTurn();skyDay();dayOfWorld()}
  S.daily=0;return'day'
 }
 /* ---------- running, resting, skipping ---------- */

@@ -18,6 +18,7 @@ Plain scripts, no build step. Serve the folder with `python3 -m http.server`. On
 - **A day clock** (`clock.js`). Real calendar, leap years and weekdays. Pay and research arrive daily, couriers and armies land on the day they are due, works finish on their date. Five speeds, one day, or one month at a time.
 - **History as an offer** (`course.js`). Three settings: as it happened, suggested, or unwritten. Every letter can be answered with history's choice, another, or your own way. Change the form of government, rename the country, set your own ambitions. In the suggested and unwritten worlds great wars, panics and revolutions come from the state of the world, not from a date.
 - **A century of turning points** (`annals.js`, `works.js`). Eighty researched events for all twenty powers, thirty-two inventions, fifteen great works that stand on the 3D map, fourteen laws, and what was on at the theater that year.
+- **Orbit** (`orbit.js`, `orbitview.js`). DOMINION's orbit desks set back to the age of brass: a globe wrapped in your atlas with weather and lamplit cities, the Moon in its true phase for the date, an orrery whose planets stand where they really stood, and the Milky Way once a mirror is big enough to see it. Build observatories and be first to find what was up there. Then six rocket steps, from a sum on paper to people on the Moon, which take research teams, scientists and allied research partners. Being first pays in pride and money.
 - **A front door** (`menu.js`). Title over the living atlas, campaign setup, save slots, an almanac of what really happened, medals, past governments, a ledger that charts the century, and settings for picture, sound, play and comfort.
 - **A story in ten chapters** (`story.js`). Letters arrive, each with a choice. Leave them and the cabinet decides for you.
 - **Rivals that think.** They weigh odds before a war, pick reachable targets, sue for peace, form pacts against the strongest power, trade, build what they lack and send you offers and ultimatums.
@@ -28,6 +29,8 @@ The people who write to you are fictional. Laws, inventions, disasters and their
 Reading: [Napoleonic wars](https://history.state.gov/milestones/1801-1829/napoleonic-wars) · [Haiti](https://history.state.gov/countries/haiti) · [Transatlantic slave trade](https://heritagecollections.parliament.uk/stories/the-transatlantic-slave-trade/) · [Early railways](https://blog.railwaymuseum.org.uk/shildon-the-cradle-of-the-railways-and-locomotion-no-1/)
 
 ## Code
+The globe, satellite, Moon plate and planet models started in the 2030 and 2100 orbit desks of the public [Dominion](https://github.com/kel241999/Dominion). Planet positions use mean longitudes, good to a few degrees, and the Moon's phase can be off by half a day. The Moon's surface is drawn, not photographed, and carries the names astronomers used in 1850.
+
 `engine/` holds the renderer, models, ground, particles and sound from the public [Dominion](https://github.com/kel241999/Dominion), with new cloth, hide, polished-metal and oak surfaces and a film-stock grade that follows the date. Core, geography and simulation scaffolding come from the same project. Industrial keeps its own rules in `industrial.js` and `epoch.js`, and its own save key.
 
 ## Tests

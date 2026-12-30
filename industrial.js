@@ -202,6 +202,7 @@ function missing(n,i){
  const [k,,year,,,,pre]=advances[i],{g:gap,pts,cost,iron}=priceOf(n,i);
  if(n[k])return 'In service';
  if(n.works[k])return 'Ready '+readyOn(n.works[k]);
+ if(S.epoch&&n===me&&(k==='space'||k==='sat'))return 'By way of the rocket program, under Orbit';
  if(k==='canal'&&n.plans[k]&&!canalSite(n))return 'Gain control of a trade route';
  if(gap<0)return 'Opens in '+(never[k]>sim.year()?never[k]:real()||!S.epoch?year:year-(open()?40:15));
  let needs=[pre,...(k==='cars'?['rail']:k==='mg'?['rifles']:k==='armor'?['paddle']:k==='rapid'?['steel']:[])].find(p=>!n[p]);

@@ -122,6 +122,7 @@ function render(){
  else if(view==='Chapter'&&S.age){html=chapterCard();special='chapter'}
  else if(view==='Story'&&S.age)html=S.age.queue.length?letterPanel():head('The story so far')+storyPanel();
  else if(view==='Treasury')html=head('Treasury')+(S.age?treasuryPanel():taxRow());
+ else if(view==='Orbit'&&S.age){html=head('Orbit')+orbitPanel();special='book'}
  else if(view==='Works'&&S.age)html=head('Great works')+worksPanel();
  else if(view==='Ambitions'&&S.age)html=head('The story so far')+storyPanel();
  else if(view==='Labor'&&S.age)html=head('Unions')+laborPanel();
@@ -169,7 +170,7 @@ function render(){
  }}
  else if(view==='Gazette')html=head('The Gazette')+dispatchList()+S.log.map(x=>'<p>'+x+'</p><hr>').join('');
  else if(view==='Menu'){html=head('Menu')+menuPanel();special='book'}
- panel.className=special;alertRow();panel.innerHTML=html
+ panel.className=special;alertRow();panel.innerHTML=html;if(view==='Orbit')mountSky()
 }
 const oddsText=w=>w>1.7?'we should win':w>1.15?'the odds favor us':w>.85?'an even fight':w>.55?'they are stronger':'we would lose badly';
 function arrivalPanel(){
@@ -340,6 +341,6 @@ function islandPorts(){
 
 /* the instruments at the edge of the map */
 function toolRow(){
- const t=document.querySelector('.tools'),h='<button onclick="home()" aria-label="Home province">'+svg(icons.home)+'</button><button onclick="fit()" aria-label="Whole atlas">'+svg(icons.globe)+'</button><button onclick="zoom(1.45)" aria-label="Closer">'+svg(icons.plus)+'</button><button onclick="zoom(.69)" aria-label="Farther">'+svg(icons.minus)+'</button><button class="'+(modeBar?'on':'')+'" onclick="modeBar=!modeBar;render()" aria-label="Map layers">'+svg(icons.layers)+'</button>'+(modeBar?'<div class="modes">'+Object.entries(modes).filter(([k])=>S.age||['nations','terrain','goods'].includes(k)).map(([k,n])=>btn(n,"setMode('"+k+"')",mode===k?'active':'')).join('')+'</div>':'');
+ const t=document.querySelector('.tools'),h='<button onclick="home()" aria-label="Home province">'+svg(icons.home)+'</button><button onclick="fit()" aria-label="Whole atlas">'+svg(icons.globe)+'</button><button onclick="zoom(1.45)" aria-label="Closer">'+svg(icons.plus)+'</button><button onclick="zoom(.69)" aria-label="Farther">'+svg(icons.minus)+'</button><button class="'+(modeBar?'on':'')+'" onclick="modeBar=!modeBar;render()" aria-label="Map layers">'+svg(icons.layers)+'</button>'+(S.age?'<button class="'+(view==='Orbit'?'on':'')+'" onclick="openView(\'Orbit\')" aria-label="Orbit desk">'+svg(icons.Orbit)+'</button>':'')+(modeBar?'<div class="modes">'+Object.entries(modes).filter(([k])=>S.age||['nations','terrain','goods'].includes(k)).map(([k,n])=>btn(n,"setMode('"+k+"')",mode===k?'active':'')).join('')+'</div>':'');
  if(t.shown!==h){t.shown=h;t.innerHTML=h}
 }

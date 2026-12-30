@@ -85,7 +85,7 @@ const chapterOf=y=>chapters.reduce((a,c,i)=>y>=c[0]?i:a,0),goalText=g=>typeof g[
 /* ---------- delivery ---------- */
 const drift=id=>((D.hash(S.seed+'drift'+id)%1000)/1000-.42)*15;
 function startGreat(){const a=S.age;a.wars=(a.wars||0)+1;a.camp=greatWar(greatName(a.wars-1));a.campAt=S.mo;if(a.camp&&!campGate('A'))joinCamp('A')}
-function tell(id,p={}){const a=S.age;if(!a||a.queue.some(q=>q.id===id&&q.p.n===p.n))return;a.queue.push({id,p,mo:S.mo});S.age.stop='Story'}
+function tell(id,p={}){const a=S.age;if(!a||a.queue.some(q=>q.id===id&&q.p.n===p.n))return;a.queue.push({id,p,mo:S.mo,d:S.dom||0});S.age.stop='Story'}
 function storyTurn(){
  const a=S.age,y=S.day===S.mo*30?yearF():sim.year()+(S.mo%12)/12,c=chapterOf(sim.year());
  if(c>a.ch){a.ch=c;a.card=1;a.stop='Chapter';note('story','Chapter '+(c+1)+' · '+chapters[c][1])}
@@ -97,7 +97,7 @@ function storyTurn(){
 }
 /* which answer history gave, by its place in the list */
 const wrote={fair:0,fugitive:0,railroad:1,novel:0,kansas:0,dred:0,harpers:0,split:0,weapon:0,squadron:0,womb:0,rafts:1,yara:1,moret:0,patrol:0,famine:0,crimea:0,cable:0,commune:2,haymarket:1,tower:0,flight:1,quake:0,locked:0,liner:0,influenza:1,armistice:0,ballot:0,idle:0,rearm:0,atom:0,second_end:0,equal:0};
-function letterView(q){const t=tales[q.id],c=folk(me),f=v=>typeof v==='function'?v(q.p):v;return{f:t.f,hi:t.hi??wrote[q.id],h:f(t.h),b:t.b(c,q.p),pic:t.pic,who:c[t.by],role:roles[t.by],by:t.by,a:t.a.map((a,i)=>({l:t.label?.(i)||a[0].replace(/£(\d+)( a month)?/,(m,v,mo)=>mo?m:t.a[i][3]&&q.id!=='owed'?coin(+v):m),s:typeof a[1]==='function'?a[1]():a[1],off:a[3]?a[3](q.p):''}))}}
+function letterView(q){const t=tales[q.id],c=folk(me),f=v=>typeof v==='function'?v(q.p):v;return{f:t.f,hi:t.hi??wrote[q.id],h:f(t.h),b:t.b(c,q.p),pic:t.pic,who:c[t.by],role:roles[t.by],by:t.by,a:t.a.map((a,i)=>({l:t.label?.(i)||a[0].replace(/£(\d+)( a month)?/,(m,v,mo)=>mo?m:t.a[i][3]&&q.id!=='owed'?coin(+v):m),s:typeof a[1]==='function'?a[1](q.p):a[1],off:a[3]?a[3](q.p):''}))}}
 function answer(i,auto){const q=S.age.queue[0];if(!q)return;if(typeof i==='string'){const w=ownWays[+i.slice(1)],h=letterView(q).h;if(!w||w[3]&&w[3]())return;S.age.queue.shift();w[2]();S.age.done[q.id]=-1;S.age.ownWay=(S.age.ownWay||0)+1;note('letter',h+' · our own way: '+w[0].toLowerCase());return w[0]+'.'}
  const t=tales[q.id],a=t.a[i],v=letterView(q);if(!auto&&v.a[i]?.off)return;S.age.queue.shift();if(a)a[2](q.p);S.age.done[q.id]=i;note('letter',v.h+(a?' · '+v.a[i].l.replace(/ · £\d+$/,''):' · unanswered'));if(auto)log('No answer was given to “'+v.h+'”.');return a?'':undefined}
 function campGate(k){const g=S.age.camp;if(!g)return'The moment has passed';const l=g[k].map(i=>S.N[i]).filter(n=>n.alive);if(!l.length)return'No one is left to join';return sim.war(me.i,l[0].i)?'You are at war with them':''}

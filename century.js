@@ -185,11 +185,11 @@ function ageIncome(n){
  v+=bondage(n)+freedom(n)+gang(n,'fields')*2.1;
  /* cloth has to be sold: mills beyond what the market takes earn a third */
  v-=Math.max(0,Math.min(n.mills,n.coal)-millRoom(n))*(5+3*n.steam+2*n.loom+6*n.power+4*n.station+12*n.grid)*.66;
- const e=current(n);v+=e.used*.72+gadgetMoney(n)+worksMoney(n);
+ const e=current(n);v+=e.used*.72+gadgetMoney(n)+worksMoney(n)+skyMoney(n);
  if(mine){v+=incomeTax(n)+businessTax(n);const L=S.civic.laws,mills=Math.min(n.mills,n.coal);if(L.child)v-=mills*.25;if(L.hours)v-=mills*.35;if(L.reserve)v+=25;v+=lawMoney();if(L.merit)v+=Math.min(400,sim.own(me.i).length*2+rich(me));if(L.bank)v+=[1.2,0,-.8][S.bank.rate]*Math.min(20,rich(n))}
  return v*(n===me?[1.1,1,.95]:[.92,1,1.18])[ruleOf('hard')]*rgv(n,'income',1)
 }
-function ageCost(n){if(!S.epoch||!S.age)return 0;let v=Object.keys(n.br||{}).reduce((a,k)=>a+(branches[k]?.[3]||0),0)+(n.plants||[]).filter(q=>q.due<=S.mo).length*2;if(n===me){v+=interest()+(S.patrol?3:0);if(S.civic.laws.insurance)v+=n.mills;if(S.civic.laws.minwage)v+=Math.ceil(n.mills/2)}return Math.ceil(v)}
+function ageCost(n){if(!S.epoch||!S.age)return 0;let v=Object.keys(n.br||{}).reduce((a,k)=>a+(branches[k]?.[3]||0),0)+(n.plants||[]).filter(q=>q.due<=S.mo).length*2;if(n===me){v+=interest()+(S.patrol?3:0)+programCost(n);if(S.civic.laws.insurance)v+=n.mills;if(S.civic.laws.minwage)v+=Math.ceil(n.mills/2)}return Math.ceil(v)}
 /* a richer country is a bigger one to run: ministries, police, pay, pensions, and people who expect a drain that works */
 const stateCost=(n,i)=>!S.epoch||!S.age?0:Math.round(.32*Math.max(0,i-150)+.14*Math.max(0,i-900)+.12*Math.max(0,i-2400));
 const slumpOf=n=>n===me?(S.bank?.panic?S.civic.laws.reserve?.86:.72:1):n.slump?.82:1;
@@ -213,7 +213,7 @@ function ageTurn(){laborTurn();panicTurn();
  if(S.mo%4===0&&S.labor.mood<40)S.civic.legal=C(S.civic.legal+1,0,100);
  /* the 1894 tax did not survive the Supreme Court. Seventeen years later an amendment did */
  if(me.i===19&&sim.year()===1895&&S.mo%12===4){const L=S.civic.laws,h=['income','business'].filter(k=>L[k]&&L[k]>=1890);for(const k of h){delete L[k];S.rates[k]=0;S.civic.struck={...S.civic.struck,[k]:k==='income'?1909:1909}}if(h.length){log('The Supreme Court strikes down the '+h.join(' and ')+' tax.');note('money','The court strikes down the '+h.join(' and ')+' tax');tell('court')}}
- storyTurn();othersTurn();worldMonth();medalWatch()}
+ storyTurn();othersTurn();worldMonth();skyMonth();medalWatch()}
 /* ---------- statecraft: how the other nineteen think ---------- */
 const might=(n,b)=>(n.army+n.gun*2.2+n.horse+n.fleet*.5+3)*combatFactor(n,b,false)*(1+.13*n.rifles+.15*n.shell+.18*n.rapid+.35*n.mg);
 const bloc=n=>sim.allies(n.i).map(i=>S.N[i]).filter(b=>b.alive);
