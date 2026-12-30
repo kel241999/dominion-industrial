@@ -2,7 +2,7 @@
 const fs=require('fs'),vm=require('vm'),{createCanvas}=require('@napi-rs/canvas');
 const screen=createCanvas(780,1688),el={parentElement:{},getContext:()=>screen.getContext('2d')};
 screen.before=()=>{};const make=()=>Object.assign(createCanvas(1,1),{style:{},setAttribute(){}});const c=vm.createContext({console,performance,buildLandscape:require('./landscape.js'),document:{createElement:make,getElementById:id=>id==='map'?screen:{...el},querySelector:()=>el,addEventListener(){}},innerWidth:390,innerHeight:844,devicePixelRatio:2,localStorage:{getItem(){},setItem(){}},setTimeout(){},clearTimeout(){},clearInterval(){}});
-for(const f of ['core','data','geo','sim','industrial','epoch','press','dispatch','terrain','tactics','battle','game'])vm.runInContext(fs.readFileSync(f+'.js','utf8'),c);
+c.window=c.globalThis=c;for(const [,f] of fs.readFileSync('index.html','utf8').matchAll(/<script src="([^"?]+)/g))vm.runInContext(fs.readFileSync(f,'utf8'),c);
 vm.runInContext(`
 console.log('Zoom · median ms · p95 ms · max ms · frames over 16.7 ms');
 begin();openView('');

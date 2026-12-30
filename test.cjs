@@ -1,6 +1,4 @@
-const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const context=vm.createContext({console,assert});
-for(const f of ['core','data','geo','sim','industrial','epoch','press','dispatch'])vm.runInContext(fs.readFileSync(f+'.js','utf8'),context);
+const vm=require('node:vm'),context=require('./harness.cjs')().ctx;context.assert=require('node:assert/strict');
 vm.runInContext(`
 for(let i=0;i<20;i++){
  newWorld(i);

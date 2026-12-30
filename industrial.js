@@ -64,7 +64,7 @@ function nameRegions(){
   });
  }
 }
-function bind(s){s.S.mail??=[];s.S.N.forEach(modernize);sim=s;S=s.S;G=s.G;me=s.me;selected=me.cap;nameRegions();initRoutes();civicInit();initCourts();influenceInit();initCentury()}
+function bind(s){s.S.mail??=[];s.S.N.forEach(modernize);sim=s;S=s.S;G=s.G;me=s.me;selected=me.cap;nameRegions();initRoutes();civicInit();initCourts();influenceInit();initCentury();initAge()}
 function newWorld(i,seed='Iron Dawn',legacy=false){
  const s=D.newGame({seed,shape:10,me:-1}),a=s.S;
  a.me={n:i};a.tax=2;a.mo=0;a.events=[];a.log=[];a.trades=[];a.goal=false;
@@ -91,11 +91,12 @@ function buy(n,j){
  return true
 }
 function budget(n,billing=false){
- let tax=n===me?S.tax:2,land=sim.own(n.i).length,active=Math.floor(Math.min(n.mills,n.coal)*n.lab.health/100);
+ let tax=n===me?S.tax:2,land=sim.own(n.i).length,hit=strikeHit(n),active=Math.floor(Math.min(n.mills,n.coal)*n.lab.health/100*hit[0]);
  let income=economy(n)-(n===me?(S.civic?.war?.ids.length||0)*(tax+4):0)+tolls(n)+land*tax+active*(5+3*n.steam+2*n.loom+6*n.power)+3*n.roads+18*n.rail+12*n.cars+S.trades.filter(t=>t.includes(n.i)).length*(5+3*n.wire);
  if(S.ties)for(let t of Object.values(S.ties))if((t.a===n.i||t.b===n.i)&&t.deals.commerce>S.day&&!sim.war(t.a,t.b)&&S.N[t.a].alive&&S.N[t.b].alive)income+=4;
  if(n===me&&S.culture?.show){const s=S.culture.show;income+=attendance(s.i,s.publicity).income}
- let expense=(n===me?patronageCost(billing):0)+Math.ceil(n.army*.6+n.fleet+n.gun+n.horse+n.school+n.rights+sim.warsOf(n.i).length*4);
+ if(S.epoch&&S.age)income=Math.floor((income+ageIncome(n))*hit[1]*slumpOf(n));
+ let expense=ageCost(n)+(n===me?patronageCost(billing):0)+Math.ceil(n.army*.6+n.fleet+n.gun+n.horse+n.school+n.rights+sim.warsOf(n.i).length*4);
  return {income,expense,net:income-expense,active}
 }
 function war(a,b){sim.P(a.i,b.i).al=0;S.trades=S.trades.filter(t=>!(t.includes(a.i)&&t.includes(b.i)));S.wars.push({A:[a.i],B:[b.i],since:S.mo});sim.op(a.i,b.i,-90);sim.op(b.i,a.i,-90);log(a.name+' declares war on '+b.name+'.')}
@@ -111,8 +112,8 @@ function attack(a,r,plan,outcome,paid=false){
  const advantage=n=>1+.13*n.rifles+.15*n.shell+.18*n.rapid+(sea?0:.35*n.mg)+(sea?.18*n.paddle+.24*n.armor:0);
  power*=combatFactor(a,b,sea)*advantage(a)*(a===me&&surveyed(r.id)?1.15:1);defense*=combatFactor(b,a,sea)*advantage(b);
  let won=outcome??(power>=defense),loss=Math.min(a.army,won?1:3),other=Math.min(b.army,won?3:1);a.army-=loss;b.army-=other;
- if(won){r.owner=r.ctrl=a.i;r.fort=0;a.stab-=2;b.stab-=4;
- if(b.cap===r.id){let next=sim.own(b.i)[0];if(next){b.cap=next.id;b.city=next.nm;}else{b.alive=false;S.wars=S.wars.filter(w=>!w.A.includes(b.i)&&!w.B.includes(b.i));S.trades=S.trades.filter(t=>!t.includes(b.i));for(let n of sim.live())sim.P(n.i,b.i).al=0;log(b.name+' has fallen.')}}}
+ if(won){r.owner=r.ctrl=a.i;r.fort=0;a.stab-=2;b.stab-=4;if(b===me)a.taken=(a.taken||0)+1;
+ if(b.cap===r.id){let next=sim.own(b.i)[0];if(next){b.cap=next.id;b.city=next.nm;}else{b.alive=false;S.wars=S.wars.filter(w=>!w.A.includes(b.i)&&!w.B.includes(b.i));S.trades=S.trades.filter(t=>!t.includes(b.i));for(let n of sim.live())sim.P(n.i,b.i).al=0;log(b.name+' has fallen.');if(b===me)S.over='Your government has fallen.'}}}
  let result=a.name+(won?' captured ':' failed to take ')+r.nm+' from '+b.name+'. Regiments lost '+loss+' / '+other+'.';log(result);return result
 }
 const events={
@@ -127,7 +128,7 @@ function advance(){
  if(S.arrived||!me.alive||S.events.length||S.over)return;
  S.day+=30;S.mo++;deliver();frontierTurn();routesTurn();
  for(const n of sim.live()){
- officeTurn(n);finishWorks(n);centuryMonth(n);
+ officeTurn(n);finishWorks(n);centuryMonth(n);if(S.epoch)ageMonth(n);
  let b=budget(n,true),regions=sim.own(n.i),count=k=>regions.filter(r=>r.res===k).length;
  n.cash+=b.net;if(n===me)cultureTurn();n.coal=C(n.coal+n.mines*2+count('Coal')-b.active,0,120);n.iron=C(n.iron+n.mines*(1+n.steel)+count('Iron'),0,120);
  n.grain=C(n.grain+n.farms*(3+2*n.thresher)+count('Grain')-Math.ceil(n.army/4)-Math.ceil(regions.length*.6),0,120);
@@ -138,10 +139,11 @@ function advance(){
  let fatigue=sim.atWar(n.i)?1:0,tax=n===me?S.tax:2;
  n.approval=C(n.approval+(2-tax)*2+(n.grain?0:-5)+(n.cash<0?-4:0)-fatigue+(n.approval<62?1:0),0,100);
  n.stab=C(n.stab+(n.approval<40?-3:n.approval>65?1:0)+(n.cash<0?-2:0),0,100);
- if(n!==me&&n.cash>55&&(S.mo%4===0||n.army<5)){buy(n,sim.r.pick(fatigue?[4,4,6,2,7]:[0,1,2,3,4,8,9,11]));}
+ if(n!==me&&n.cash>55&&(S.mo%4===0||n.army<5)){S.epoch?ministry(n):buy(n,sim.r.pick(fatigue?[4,4,6,2,7]:[0,1,2,3,4,8,9,11]));}
  }
  for(const n of sim.live()){
  if(n===me||!n.alive)continue;
+ if(S.epoch){statecraft(n);continue}
  let foe=sim.live().find(b=>sim.war(n.i,b.i));
  if(foe&&foe!==me&&S.mo-sim.war(n.i,foe.i).since>=18&&sim.r.chance(.12)){sendOrder(n,foe,'peace');continue}
  if(!foe&&sim.r.chance(S.epoch?.003:.008)){let t=sim.neigh(n.i).filter(i=>i>=0&&!sim.P(n.i,i).al&&!S.N[i].deterrent&&!cold(n,S.N[i]));if(t.length)sendOrder(n,sim.n(sim.r.pick(t)),'war')}
@@ -150,8 +152,8 @@ function advance(){
  if(S.mo===48&&S.N[9].alive){S.N[9].name='Haiti';S.N[9].gov='Independent state'}
  if(S.mo===11&&S.N[19].alive){S.N[19].city='Washington'}
  if(events[S.mo])S.events.push(events[S.mo]);
- else if(S.mo%9===0)S.events.push(sim.r.pick([events[2],events[12]]));
- civicTurn();politicalTurn();
+ else if(S.mo%(S.epoch?24:9)===0&&!(S.age?.queue.length))S.events.push(sim.r.pick([events[2],events[12]]));
+ civicTurn();politicalTurn();if(S.epoch)ageTurn();
  if(!me.alive||me.stab<=0||me.cash< -150)S.over='Your government has fallen.';
  if(!S.goal&&budget(me).active>=8&&me.steam&&me.stab>=60&&me.cash>=250){S.goal=true;log('Industrial power achieved. Your campaign continues.')}
 }
@@ -218,7 +220,7 @@ function develop(n,i){
  n[k]=1;if(n===me)log(label+' enters service.');return label+' built.'
 }
 function industryAI(n){
- strategyAI(n);
+ strategyAI(n);if(S.epoch)ageAI(n);
  if(n.cash<85)return;
  if(!n.school){buy(n,8);return}
  if(!n.steam&&n.research>=12){buy(n,9);return}
@@ -296,12 +298,13 @@ function abolish(n){
  if(!slaveryLaws[n.i]||n.emancipated)return;
  n.emancipated=sim.year();if(n===me)S.civic.legal=C(S.civic.legal+10,0,100);
  n.stab=C(n.stab-4,0,100);
+ if(S.epoch)setFree(n,n===me?'Decree':'Law');
  log(n.name+' abolished slavery. Former slaveholders oppose emancipation.');
  return 'Emancipation enacted';
 }
 function abolitionTurn(n){
  if(!slaveryLaws[n.i]||n.emancipated||S.mo%12)return;
- if(n!==me&&sim.r.chance(.025+.025*Math.min(3,n.rights)))return abolish(n);
+ if(n!==me){if(S.epoch?false:sim.r.chance(.025+.025*Math.min(3,n.rights)))return abolish(n)}
  n.stab=Math.max(0,n.stab-1);
  if(n===me)log('Enslaved people resist bondage. Abolitionists petition the government. Stability −1.');
 }
@@ -342,7 +345,7 @@ function votes(){
  return chambers().slice(1).map((name,i)=>{
  const reform=['equality','charter','pressLaw'].includes(c.draft?.k);
  const base=i%2?me.stab:me.approval;
- const support=C(Math.round(28+Math.round((S.network[1]-55)/8)+base*.5+influence(c.draft?.k)+(me.office.shift[i]||0)+c.lobby-(i%2&&reform?12:0)-(i%2===0&&S.tax===3?12:0)-(c.draft?.k==='sedition'&&i%2===0?12:0)),0,100);
+ const support=C(Math.round(28+Math.round((S.network[1]-55)/8)+base*.5+influence(c.draft?.k)+(me.office.shift[i]||0)+c.lobby+unionVote(c.draft?.k)+cause(c.draft?.k,i)-(i%2&&reform?12:0)-(i%2===0&&S.tax===3?12:0)-(c.draft?.k==='sedition'&&i%2===0?12:0)),0,100);
  return {name,support}
  });
 }
@@ -354,13 +357,14 @@ function hireOffice(k){
 function legalOrder(k,mode){
  const c=S.civic,[name,start,end,months,writer,sponsor]=bills[k];
  if(c.laws[k]||k==='repeal'&&!c.laws.sedition)return 'Unavailable';
+ const gate=lawGate(k);if(gate)return gate;
  if(!c.draft){
  if(!c.staff[writer]||me.cash<start)return 'Appoint the drafter and fund the project first';
- me.cash-=start;c.draft={k,mode,due:S.mo+months};c.lobby=0;log(name+' enters drafting.');return
+ me.cash-=start;c.draft={k,mode,due:S.mo+months};c.lobby=S.age?.push?.k===k?S.age.push.v:0;log(name+' enters drafting.');return
  }
  if(c.draft.k!==k||S.mo<c.draft.due||!c.staff[sponsor]||(!c.draft.sponsored&&me.cash<end))return 'Check drafting time, sponsor and funds';
- const threshold=k==='charter'?67:51;
- if(votes().some(v=>v.support<threshold))return 'Insufficient support. Seek a compromise.';
+ const threshold=k==='charter'||k==='income'&&c.struck?.income?67:51;
+ if(rolled.has(k)){if(!rollCall(k))return loseVote(k)}else if(votes().some(v=>v.support<threshold))return 'Insufficient support. Seek a compromise.';
  if(!c.draft.sponsored)me.cash-=end;c.laws[k]=sim.year();
  if(k==='bank')me.cash+=350;
  if(k==='antitrust'){S.trust=false;delete c.laws.monopoly}
@@ -372,7 +376,7 @@ function legalOrder(k,mode){
  if(k==='sedition'){delete c.laws.repeal;c.legal+=24;me.stab=C(me.stab+8,0,100)}
  if(k==='repeal'){delete c.laws.sedition;c.legal-=24}
  for(const key of ['legal','tax','race'])c[key]=C(c[key],0,100);
- delete c.draft;c.lobby=0;log(name+' ratified in '+sim.year()+'.');return 'Ratified'
+ delete c.draft;c.lobby=0;if(rolled.has(k))enact(k);if(S.epoch)note('law',name);log(name+' ratified in '+sim.year()+'.');return 'Ratified'
 }
 function compromise(){
  const c=S.civic;
@@ -467,7 +471,7 @@ function initCourts(){
 }
 function sessionLength(n){return n.i===19?24:n.i===0?84:S.epoch?36:12}
 function incumbentScore(n){
- return (n===me?influence():0)+Math.round(.7*n.approval+.3*n.stab)+(n.office.campaign||0)-(n===me?Math.floor(tension()/8):0)-Math.max(0,n.office.mandate-2)*8
+ return (n===me?influence()+unionSeat():0)+Math.round(.7*n.approval+.3*n.stab)+(n.office.campaign||0)-(n===me?Math.floor(tension()/8):0)-Math.max(0,n.office.mandate-2)*8
 }
 function rotateOffice(n,legacy=false){
  const o=n.office,old=n.leader.nm,i=n.i;

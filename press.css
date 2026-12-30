@@ -12,13 +12,10 @@
 #start select,#start button{border-radius:1px;border:1px solid var(--ink);background:transparent;color:inherit;font:bold 16px Georgia;padding:11px 7px}
 #start select{font-size:19px;border-width:1px 0}
 #start button.gold{background:#842c22;color:#fff6dc;border:3px double #f7edce;outline:1px solid #842c22;padding:12px;font-size:20px}
-#start button:hover{background:#2c291e;color:#fff9e9}
+@media(hover:hover){#start button:hover{background:#2c291e;color:#fff9e9}}
 #start .stats{margin:12px 0 0;font-weight:bold;gap:0}
 #start .stats small{font-size:9px;letter-spacing:.02em}
 #start .folio{justify-content:center;border-top:1px solid;border-bottom:0;margin-top:12px}
-#panel details{padding:10px 0;border-bottom:1px solid var(--line)}
-#panel summary{font:18px Georgia;cursor:pointer;padding:6px 0;color:#f8d999}
-#panel button{overflow-wrap:anywhere}
 @media(max-width:640px){
  #start{width:95vw;padding:15px}
  #start .columns{display:block;padding:10px 0}

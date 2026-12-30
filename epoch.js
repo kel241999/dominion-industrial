@@ -35,6 +35,7 @@ function startCentury(){
  for(const r of S.R)if(r.owner===-1){
  r.pop=.15+(r.id%11)/20;r.community={price:95+r.id%8*25,army:4+r.id%12};
  }
+ initAge();
  log('January 1850 · Independent settlements offer land treaties. Industrial competition begins.');
 }
 const specialties={
@@ -56,11 +57,26 @@ const specialties={
  ['powder','Smokeless powder',1884,300,3500,40,16,2,'repeat','Improved infantry effectiveness.'],
  ['bolt','Bolt-action repeating rifles',1886,390,4350,48,20,2,'powder repeat','Improved range and fire rate.'],
  ['armored','Armored vehicles',1900,420,5200,70,20,3,'engine armor','Starts armored vehicle production.'],
- ['tank','Tanks',1916,820,10800,100,30,4,'armored line','Upgrades armored formations to tank strength.']],
+ ['tank','Tanks',1916,820,10800,100,30,4,'armored line','Upgrades armored formations to tank strength.'],
+ ['gatling','Gatling guns',1862,95,900,16,10,1,'minie','Hand-cranked barrels cut down a line. Heavy to move.'],
+ ['qf','Quick-firing field artillery',1900,420,4300,60,14,3,'rapid powder','The artillery of the new century. Recoil stays in the barrel, so crews never re-aim.'],
+ ['heavy','Heavy howitzers',1904,480,5200,85,18,3,'qf','Shells that open forts and bury trenches.'],
+ ['mortar','Trench mortars',1915,340,2600,30,8,3,'qf','Light, fast and close behind the infantry.'],
+ ['flame','Flamethrowers',1915,330,2400,24,8,3,'engine','Clears bunkers and houses.'],
+ ['flak','Anti-aircraft guns',1915,430,3900,48,12,3,'qf','Guns that point at the sky.'],
+ ['smg','Submachine guns',1918,420,3300,32,10,3,'bolt mg','Assault troops for streets and trenches.'],
+ ['attank','Anti-tank guns',1928,560,5600,52,12,4,'qf tank','Low, quick guns that stop armor.'],
+ ['medium','Medium tanks',1934,980,13500,110,20,4,'tank radio','A turret, a radio and forty kilometres an hour.'],
+ ['semi','Self-loading rifles',1936,640,7600,46,14,4,'bolt','Eight shots without working a bolt.'],
+ ['heavytank','Heavy tanks',1942,1350,19500,118,24,5,'medium','Slow, thick and very hard to stop.'],
+ ['rocketry','Rocket artillery',1941,1050,12800,80,16,5,'heavy radio','A battery’s whole day of shells in ten seconds.'],
+ ['bazooka','Shoulder rockets',1942,820,8200,44,12,4,'attank','Any squad can kill a tank.']],
  Sea:[
  ['steamship','Merchant steamships',1850,90,850,18,9,0,'steam','Faster ocean crossings and £5 per sea route.'],
  ['carronade','Carronades',1850,65,590,15,6,0,'gun','Improved naval firepower.'],
  ['torpedo','Self-propelled torpedoes',1866,230,2350,38,18,2,'paddle','Increases naval attack.'],
+ ['destroyer','Torpedo-boat destroyers',1893,430,4600,60,16,3,'torpedo','Fast escorts that hunt small boats and submarines.'],
+ ['dread','Dreadnoughts',1906,900,12800,118,30,4,'battleship heavy','All big guns, driven by turbines. Every older battleship is obsolete.'],
  ['battleship','Pre-dreadnought steel battleships',1889,550,6900,105,26,3,'armor carronade','Heavy naval support.'],
  ['sub','Submarines',1895,640,7600,90,28,3,'torpedo engine','Naval advantage countered by sonar.'],
  ['carrier','Aircraft carriers',1918,1200,16000,115,38,4,'airforce battleship','Air support at sea.'],
@@ -70,6 +86,8 @@ const specialties={
  ['airforce','Military aviation',1911,820,10500,85,28,3,'plane radio','Deploy aircraft to support ground forces.'],
  ['radar','Radar',1935,950,12400,80,32,4,'plane radio','Reduces opposing air support.'],
  ['sonar','Sonar',1917,760,9200,70,26,3,'plane radio','Counters enemy submarines.'],
+ ['fighter','Fighter squadrons',1915,520,5600,50,14,3,'airforce','Guns that fire through the propeller. Contest the sky.'],
+ ['bomber','Heavy bombers',1917,840,9800,85,20,4,'airforce','Air strikes that flatten blocks.'],
  ['jets','Military jets',1939,1480,19600,105,36,5,'airforce line','Increases air support strength.'],
  ['heli','Helicopters',1942,1350,16200,80,34,4,'airforce engine','Additional land support.'],
  ['guided','Precision-guided munitions',1943,1780,24500,95,42,5,'airforce radar','Improved air and naval support.'],
@@ -149,8 +167,10 @@ function combatFactor(n,b,sea){
  const l=n.lab;
  const air=n.airforce*Math.min(l.planes,12)*(.018+.012*n.jets)*(b.radar?.45:1)*(sea?n.carrier:1);
  return 1+air+.1*n.guided+(sea?.09*n.carronade+.13*n.torpedo+.22*n.battleship+(.2*n.sub+.3*n.nsub)*(b.sonar?.3:1):
- .09*n.minie+.08*n.breech+.1*n.repeat+.1*n.powder+.1*n.bolt+.12*n.heli+Math.min(l.armor,12)*(.012+.016*n.tank))
+ .09*n.minie+.08*n.breech+.1*n.repeat+.1*n.powder+.1*n.bolt+.12*n.heli+Math.min(l.armor,12)*(.012+.016*n.tank)+gear(n,sea))+(sea?gear(n,1):0)+.012*Object.keys(n.br||{}).length+(b.br?.guard?-.015:0)
 }
+/* what a researched and paid-for weapon adds when the generals settle a battle without you */
+function gear(n,sea){return sea?.12*(n.destroyer||0)+.3*(n.dread||0):.08*(n.gatling||0)+.2*(n.qf||0)+.16*(n.heavy||0)+.08*(n.mortar||0)+.05*(n.flame||0)+.08*(n.smg||0)+.08*(n.attank||0)+.18*(n.medium||0)+.1*(n.semi||0)+.2*(n.heavytank||0)+.14*(n.rocketry||0)+.07*(n.bazooka||0)+.08*(n.fighter||0)+.14*(n.bomber||0)}
 function politicalPower(n){return n.army+n.fleet*2+n.mills*2+n.lab.planes+n.lab.armor+30*n.deterrent}
 function intelligence(n){return 10*n.lab.agents+25*n.sat+10*n.computer}
 function spy(n,b){
@@ -203,7 +223,7 @@ function sponsorAir(k){
  S.sponsored??={};S.sponsored[k]=true;h.wealth-=.4;me.cash+=advances[i][4]/2;S.civic.legal=Math.min(100,S.civic.legal+12);log('House Mercer supplies half the aviation budget.')
 }
 function localForces(r){
- return {...me,name:r.nm+' militia',army:r.community.army,gun:1,horse:1,fleet:1,lab:{armor:0,planes:0},...Object.fromEntries(advances.map(([k])=>[k,0]))}
+ return {...me,name:r.nm+' militia',army:r.community.army,gun:1,horse:1,fleet:1,br:{},lab:{armor:0,planes:0},...Object.fromEntries(advances.map(([k])=>[k,0]))}
 }
 function frontierResult(n,r,won){
  if(won){r.owner=r.ctrl=n.i;r.fort=1;r.inf=1;delete r.community}

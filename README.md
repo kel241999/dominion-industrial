@@ -1,22 +1,28 @@
 # DOMINION: Industrial
 [Play the official build](https://kel241999.github.io/dominion-industrial/)
 
-First playable 1800 scenario. A procedural atlas places 20 historical powers on fictional terrain. Balances and army strengths are game values. Core, geography, data and simulation scaffolding derive from the public kel241999/Dominion revision 7ba7565. Industrial uses its own monthly rules in industrial.js and its own browser save key. No private repository dependency.
+Lead one of twenty powers from January 1850 into the atomic age. The atlas is generated, the powers are historical, and what they do next is up to you. Amounts, army strengths and vote counts are game values.
 
-Serve with python3 -m http.server and run node test.cjs for campaign checks. The map supports drag, zoom and province selection. Battles resolve by order. The current release has one autosave and JSON export. The modern tactical renderer and government career system are outside this first build.
+Plain scripts, no build step. Serve the folder with `python3 -m http.server`. One autosave per browser, plus JSON export. Saves from the first edition still load.
 
-Historical reading
-- https://history.state.gov/milestones/1801-1829/napoleonic-wars
-- https://history.state.gov/milestones/1801-1829/louisiana-purchase
-- https://history.state.gov/countries/haiti
-- https://heritagecollections.parliament.uk/stories/the-transatlantic-slave-trade/
-- https://blog.railwaymuseum.org.uk/shildon-the-cradle-of-the-railways-and-locomotion-no-1/
+## What is in it
+- **A living 3D atlas** (`atlas3.js`). Relief, seasons, surf, woods, towns that grow, railways with trains, shipping, chimneys, regiments in national dress. Six layers: powers, relief, resources, electricity, strategy, unrest. Devices without WebGL 2 get the printed map (`terrain.js`).
+- **Battles** (`front.js` rules, `front3.js` picture, `arms3.js` models, `battle.js` screen). Muskets and smoke in 1850, trenches in 1916, armor and air power in 1944, ships from frigates to carriers. Shells throw earth and leave craters, houses burn and collapse, vehicles come apart. Tap a unit, then the ground or an enemy. Units you leave alone are led by their officers. You can command the defense when you are invaded.
+- **Weapons and branches.** After 1900, modern artillery, armored vehicles and tanks appear only once researched and paid for. Twelve branches of service, each from its founding date.
+- **Unions** (`century.js`). Five trades organize, make demands, strike, and can force a law with a general strike. They move votes in every chamber.
+- **Taxes and banks.** Income and business tax reach the floor in the year each country first put them to law, and can still be voted down. Ten millionaires can found a central bank, twenty-five a reserve system. Panics arrive in 1857, 1873, 1893, 1907 and 1929.
+- **Electricity.** Coal, river, oil, turbine and atomic stations, placed on the map.
+- **Slavery and its end.** Where it was legal in 1850 it earns money, has a market, and has a cost in resistance, escapes, parted families and war. Free birth law, compensation, immediate act, decree or war proclamation, followed by Reconstruction.
+- **A story in ten chapters** (`story.js`). Letters arrive, each with a choice. Leave them and the cabinet decides for you.
+- **Rivals that think.** They weigh odds before a war, pick reachable targets, sue for peace, form pacts against the strongest power, trade, build what they lack and send you offers and ultimatums.
 
-## 3D field command
-Use Quick battle for independent land and naval exercises, or choose Command in 3D in a hostile province. Select a sector, order a hold or advance and time special orders. Engagements end at 10% strength or after 90 simulated seconds. Overseas engagements abstract the landing into the naval result. The atlas uses orthographic projection with raised objects and a flat political view. Campaign attacks by the AI still resolve automatically.
+## Fact and invention
+The people who write to you are fictional. Laws, inventions, disasters and their dates are real unless the game says "scenario date", which marks a tax year for which no record was found. The dates for the British, French and Prussian (German) company taxes come from general knowledge, not a checked source. The atlas, the wars between powers and the outcome of every vote are invented.
 
-## Detachments and invention
-Industrial adapts the public Modern engine's squad slots, coordinated advance, suppression recovery, withdrawal, nearest-cover behavior, spline roads, crossroads, oak and home geometry to the lighter Industrial renderer. Detachments share strength with the parent unit. In campaign, open Industry or Military → Research & construction. Research and commissioning are separate purchases. Dates are balance choices. Quick drills use standard early equipment. Test with node squad-test.cjs and node test.cjs.
+Reading: [Napoleonic wars](https://history.state.gov/milestones/1801-1829/napoleonic-wars) · [Haiti](https://history.state.gov/countries/haiti) · [Transatlantic slave trade](https://heritagecollections.parliament.uk/stories/the-transatlantic-slave-trade/) · [Early railways](https://blog.railwaymuseum.org.uk/shildon-the-cradle-of-the-railways-and-locomotion-no-1/)
 
-## Couriers and expeditions
-Campaign orders use month-long ticks. Gazette lists arrivals. Letters and treaties require a return journey, while war notices and gifts take effect on delivery. Trust attaches to the government until individual rulers are implemented. Each power fields one expedition at a time. Travel is an abstraction between province centers, with forces evaluated at arrival. Supplies are spent at departure. Run node dispatch-test.cjs.
+## Code
+`engine/` holds the renderer, models, ground, particles and sound from the public [Dominion](https://github.com/kel241999/Dominion), with new cloth, hide, polished-metal and oak surfaces and a film-stock grade that follows the date. Core, geography and simulation scaffolding come from the same project. Industrial keeps its own monthly rules in `industrial.js` and `epoch.js`, and its own save key.
+
+## Tests
+`for t in *-test.cjs test.cjs; do node $t; done`. `harness.cjs` loads the scripts in the order `index.html` does. `perf.cjs` times the printed map and needs `@napi-rs/canvas`.

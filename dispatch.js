@@ -70,6 +70,7 @@ function deliver(){
  if(k==='march'){
  if(!w||r.owner!==j||a.army<3||(!a.fleet&&!G.adj[id].some(e=>!e.sea&&S.R[e.r].owner===i))){note('Expedition recalled. Supplies spent.');continue}
  if(d.manual&&a===me){S.arrived=d;note('Arrived at '+r.nm+'. Awaiting orders.')}
+ else if(b===me&&S.epoch&&S.age&&!S.arrived&&D.display.defend!==false){S.arrived={...d,def:true};note('The enemy is at '+r.nm+'.')}
  else attack(a,r,d.plan,undefined,true);
  continue
  }
@@ -90,7 +91,7 @@ function deliver(){
  if(k==='alliance'&&sim.O(j,i)>=50){p.al=1;note('Alliance signed.');continue}
  note('Proposal declined.')
  }
- if(S.arrived&&!S.arrived.frontier&&S.arrived.route==null&&(!sim.war(me.i,S.arrived.b)||S.R[S.arrived.id].owner!==S.arrived.b||me.army<3)){log('Expedition stood down.');delete S.arrived}
+ if(S.arrived&&!S.arrived.frontier&&!S.arrived.def&&S.arrived.route==null&&(!sim.war(me.i,S.arrived.b)||S.R[S.arrived.id].owner!==S.arrived.b||me.army<3)){log('Expedition stood down.');delete S.arrived}
 }
 function dispatchList(){
  let all=S.mail.filter(d=>d.a===me.i||d.b===me.i&&d.k==='march');
@@ -111,6 +112,7 @@ function drawDispatch(g){
 }
 function arrival(manual){
  let d=S.arrived;if(!d)return;selected=d.id;
+ if(d.def){if(manual){launchField(false,false);return}defended();delete S.arrived;save();openView('Gazette');return}
  if(d.frontier){if(manual){launchField(false,false);return}resolveSettlement(me,S.R[d.id]);delete S.arrived;save();openView('Gazette');return}
  if(d.route!=null){
  const t=S.routes[d.route],b=S.N[t.owner];

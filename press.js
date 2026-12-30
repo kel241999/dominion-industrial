@@ -53,7 +53,7 @@ function frontPage(saved){
  '<h3>'+ (city||p[1])+' dispatch</h3><p>'+role+' '+ruler+'<br>'+(gov||p[2])+'</p>'+stats({Mills:p[4],Infantry:p[5],Frigates:p[6],Treasury:'£650'})+'</aside></div>'+
  (cont?btn('Continue · '+cont.name+' · '+D.fdate(saved.day,saved.y0),'loadGame()','gold'):'')+
  btn('Begin campaign','begin()',cont?'':'gold')+
- '<div class="row">'+btn('Quick battle · 3D','practice()')+btn('Change map · '+seed,'reroll()')+'</div><div class="folio">Alternate history &nbsp; ◆ &nbsp; 20 powers &nbsp; ◆ &nbsp; Generated atlas</div>'
+ '<div class="row">'+btn('Quick battle · 3D','drillDesk()')+btn('Change map · '+seed,'reroll()')+'</div><div class="folio">Alternate history &nbsp; ◆ &nbsp; 20 powers &nbsp; ◆ &nbsp; Generated atlas</div>'
 }
 let category='Industry';
 function researchDesk(){
