@@ -18,16 +18,43 @@ M.deal=function(a,b,k){const t=this.tie(a,b),v=t?.deals[k];return v&&until(v)>th
 M.activeDeals=function(t){return Object.keys(t.deals).filter(k=>until(t.deals[k])>this.S.day)};
 })(D);
 const kinds={gift:'Envoy',trade:'Trade treaty',alliance:'Alliance',war:'Declaration of war',peace:'Peace terms',rapport:'Sealed letter',nap:'Private truce',commerce:'Customs accord',march:'Expedition'};
+/* How an army really gets there. It walks over its own ground, an ally's, an enemy's and land without a flag, and never
+   through a neutral country. Ships may pass anyone's coast but only put troops ashore where they are allowed to stand.
+   Every province counts twice in the search: standing in it, and lying off its coast. */
+function mayMarch(a,o,id,target){return id===target||o===a.i||o<0||!S.N[o].alive||!!sim.war(a.i,o)||!!sim.P(a.i,o)?.al}
+function approach(a,target){
+ const n=G.land.length,cost=new Float64Array(n*2).fill(Infinity),from=new Int32Array(n*2).fill(-1),done=new Uint8Array(n*2),open=S.R.map(r=>mayMarch(a,r.owner,r.id,target));
+ cost[a.cap]=0;const heap=new Set([a.cap]);
+ /* troops wait in every province, so a march starts from the nearest one and not always from the capital */
+ for(const r of S.R)if(r.owner===a.i&&r.id!==target){cost[r.id]=0;heap.add(r.id)}
+ while(heap.size){
+  let u=-1,m=Infinity;for(const v of heap)if(cost[v]<m){m=cost[v];u=v}
+  heap.delete(u);if(done[u])continue;done[u]=1;if(u===target)break;
+  const at=u%n,afloat=u>=n,to=(v,c)=>{if(m+c<cost[v]){cost[v]=m+c;from[v]=u;heap.add(v)}},A=G.land[at],far=q=>D.dist(A.x,A.y,q.x,q.y)/70;
+  if(afloat){if(open[at])to(at,at===target?1.2:.8)}
+  else if(a.fleet&&A.coast&&(S.R[at].owner===a.i||at!==target&&open[at]))to(at+n,.8);
+  for(const e of G.adj[at]){const B=G.land[e.r],d=far(B);
+   if(afloat){if(e.sea||A.coast&&B.coast)to(e.r+n,d*.45+.1)}
+   else if(!e.sea&&open[e.r])to(e.r,d*(B.terr==='mount'?1.6:1))}
+ }
+ if(!done[target])return null;
+ const legs=[];for(let v=target;v>=0;v=from[v])legs.unshift(v);
+ const path=[],sail=[];for(const v of legs){const id=v%n;if(path[path.length-1]!==id){path.push(id);sail.push(v>=n)}else if(v>=n)sail[sail.length-1]=true}
+ return{path,sail,water:legs.some(v=>v>=n),landing:legs.length>1&&legs[legs.length-2]>=n}
+}
+/* a landing is only fought at sea when somebody is there to meet it with ships */
+function atSea(a,r,way){way=way||approach(a,r.id);return !!way?.landing&&r.owner>=0&&S.N[r.owner].fleet>0&&a.fleet>0}
 function itinerary(a,id,army=false){
- const path=[a.cap,...(D.route(G,a.cap,id)||[id])];let days=0,water=false;
+ const way=army&&S.epoch?approach(a,id):null;if(army&&S.epoch&&!way)return null;
+ const path=way?(way.path.length>1?way.path:[a.cap,id]):[a.cap,...(D.route(G,a.cap,id)||[id])];let days=0,water=false;
  for(let i=1;i<path.length;i++){
- let p=G.land[path[i-1]],q=G.land[path[i]],sea=G.adj[p.r].find(e=>e.r===q.r)?.sea;
+ let p=G.land[path[i-1]],q=G.land[path[i]],sea=way?way.sail[i]||way.sail[i-1]&&i===path.length-1&&way.landing:G.adj[p.r].find(e=>e.r===q.r)?.sea;
  water||=!!sea;
  let speed=sea?(a.steamship?34:a.paddle?25:13)*(a.built?.seacanal?1.3:1):a.built?.motorway?70:a.cars?54:a.built?.transcon?44:a.rail?36:9+Math.min(6,a.roads);
  if(!army&&a.wire&&!sea)speed=180;
  days+=D.dist(p.x,p.y,q.x,q.y)/speed*(army?1.6:1)*(q.terr==='mount'&&!sea?1.6:1)
  }
- days+=(water?12:0)+(army?14:0);return {path,time:Math.max(1,Math.ceil(days/30)),days:Math.max(2,Math.round(days)),water}
+ days+=(water?12:0)+(army?14:0);return {path,time:Math.max(1,Math.ceil(days/30)),days:Math.max(2,Math.round(days)),water,...(way?{landing:way.landing,sail:way.sail}:{})}
 }
 function messageRoute(a,b){
  const route=itinerary(a,b.cap);
@@ -40,10 +67,12 @@ function messageRoute(a,b){
 function sendOrder(a,b,k,id=b.cap,manual=false,plan=0){
  let army=k==='march',cost=army?12:k==='gift'?15:0;
  if(S.mail.some(d=>d.a===a.i&&(army?d.k===k:d.b===b.i&&d.k===k)))return 'Already in transit. Check the Gazette.';
- let sea=army&&!G.adj[id].some(e=>!e.sea&&S.R[e.r].owner===a.i);
+ const way=army&&S.epoch?itinerary(a,id,true):null;
+ if(army&&S.epoch&&!way)return a.fleet?'No way there. Neutral countries will not let an army through.':'No way there on foot. Build a fleet, or win the countries between.';
+ let sea=army&&!S.epoch&&!G.adj[id].some(e=>!e.sea&&S.R[e.r].owner===a.i);
  if(a.cash<cost&&cost||army&&(a.grain<4||a.army<3||sea&&!a.fleet))return 'Insufficient funds, grain or forces for this order.';
  if(army&&!sim.war(a.i,b.i))return 'No active war.';
- const route=army||k==='gift'?itinerary(a,id,army):messageRoute(a,b);
+ const route=way||(army||k==='gift'?itinerary(a,id,army):messageRoute(a,b));
  if(route.time===0){
  a.calls??={};
  if(a.calls[b.i]===S.mo)return 'Direct line used. Call again next month.';
@@ -68,7 +97,7 @@ function deliver(){
  const note=t=>{if(mine)log(a.name+' / '+b.name+' · '+t)};
  if(!a.alive||!b.alive){note('Dispatch closed. Government dissolved.');continue}
  if(k==='march'){
- if(!w||r.owner!==j||a.army<3||(!a.fleet&&!G.adj[id].some(e=>!e.sea&&S.R[e.r].owner===i))){note('Expedition recalled. Supplies spent.');continue}
+ if(!w||r.owner!==j||a.army<3||(S.epoch?!approach(a,id):!a.fleet&&!G.adj[id].some(e=>!e.sea&&S.R[e.r].owner===i))){note('Expedition recalled. Supplies spent.');continue}
  if(d.manual&&a===me){S.arrived=d;note('Arrived at '+r.nm+'. Awaiting orders.')}
  else if(b===me&&S.epoch&&S.age&&!S.arrived&&D.display.defend!==false){S.arrived={...d,def:true};note('The enemy is at '+r.nm+'.')}
  else attack(a,r,d.plan,undefined,true);
@@ -112,7 +141,7 @@ function drawDispatch(g){
 }
 function arrival(manual){
  let d=S.arrived;if(!d)return;selected=d.id;
- if(d.def){if(manual){launchField(false,false);return}defended();delete S.arrived;save();openView('Gazette');return}
+ if(d.def){if(manual){launchField(false,!!S.epoch&&!!d.landing&&atSea(S.N[d.a],S.R[d.id],d));return}defended();delete S.arrived;save();openView('Gazette');return}
  if(d.frontier){if(manual){launchField(false,false);return}resolveSettlement(me,S.R[d.id]);delete S.arrived;save();openView('Gazette');return}
  if(d.route!=null){
  const t=S.routes[d.route],b=S.N[t.owner];

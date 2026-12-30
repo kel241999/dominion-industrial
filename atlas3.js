@@ -215,15 +215,18 @@ D.Atlas3=Atlas;
 })(globalThis.D);
 /* ---------- raising it, frame by frame, and falling back to the printed map ---------- */
 let atlasLast=0,atlasSkip=0,atlasTries=0;
+let atlasLost=0;
+/* when the graphics card gives up for good, the printed map takes over at once, so the screen is never blank */
+function printedMap(){Atlas3=null;if(field)return;if(atlasCache?.sheet?.style)atlasCache.sheet.style.display='block';draw()}
 function raiseAtlas(){
- if(Atlas3||!D.Atlas3||!D.display.combat3d||typeof requestAnimationFrame!=='function'||!D.G3?.gl&&atlasTries>2)return;
- try{if(!D.G3.init(1)){if(!D.G3.err&&atlasTries<60){atlasTries++;setTimeout(raiseAtlas,16)}return}mountGL();Atlas3=new D.Atlas3();Atlas3.res=glRes;D.G3.onlost=()=>{Atlas3=null;War3=null;setTimeout(()=>{atlasTries=0;if(field)raise(false);else raiseAtlas()},500)};if(atlasCache?.sheet?.style)atlasCache.sheet.style.display='none';requestAnimationFrame(atlasLoop)}catch(e){console.warn('3D map unavailable:',e);Atlas3=null;draw()}
+ if(atlasLost>3||Atlas3||!D.Atlas3||!D.display.combat3d||typeof requestAnimationFrame!=='function'||!D.G3?.gl&&atlasTries>2)return;
+ try{if(!D.G3.init(1)){if(!D.G3.err&&atlasTries<60){atlasTries++;setTimeout(raiseAtlas,16)}return}mountGL();Atlas3=new D.Atlas3();Atlas3.res=glRes;D.G3.onlost=()=>{Atlas3=null;War3=null;atlasLost++;if(!field)printedMap();setTimeout(()=>{atlasTries=0;if(field)raise(false);else raiseAtlas()},500)};if(atlasCache?.sheet?.style)atlasCache.sheet.style.display='none';requestAnimationFrame(atlasLoop)}catch(e){console.warn('3D map unavailable:',e);printedMap()}
 }
 function refreshAtlas(){Atlas3?.free();Atlas3=null;atlasTries=0;raiseAtlas()}
 function atlasLoop(now){
  if(!Atlas3)return;requestAnimationFrame(atlasLoop);if(field||document.hidden)return;if(!active)roam(now);
  const dt=Math.min(.1,(now-atlasLast)/1000),busy=drag||velocity||flight;if(!busy&&(D.display.reduced?dt<.24:dt<.028))return;atlasLast=now;fly(now);
- try{Atlas3.frame(dt);labels3()}catch(e){console.warn('3D map stopped:',e);Atlas3?.free();Atlas3=null;draw();return}if(!busy)return;pace(dt)
+ try{Atlas3.frame(dt);labels3()}catch(e){console.warn('3D map stopped:',e);Atlas3?.free();printedMap();return}if(!busy)return;pace(dt)
 }
 /* behind the title the camera wanders from capital to capital */
 let roamAt=null;

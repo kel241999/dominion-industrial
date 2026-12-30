@@ -105,8 +105,9 @@ function budget(n,billing=false){
 function war(a,b){sim.P(a.i,b.i).al=0;S.trades=S.trades.filter(t=>!(t.includes(a.i)&&t.includes(b.i)));S.wars.push({A:[a.i],B:[b.i],since:S.mo});if(S.age)worldHeat(2.5);sim.op(a.i,b.i,-90);sim.op(b.i,a.i,-90);log(a.name+' declares war on '+b.name+'.')}
 function peace(a,b){let w=sim.war(a.i,b.i);S.wars=S.wars.filter(x=>x!==w);if(S.age)worldHeat(-2);log(a.name+' and '+b.name+' sign peace.')}
 function attack(a,r,plan,outcome,paid=false){
- let b=sim.n(r.owner),sea=!G.adj[r.id].some(e=>!e.sea&&S.R[e.r].owner===a.i);
- if(a.army<3||(!paid&&(a.cash<12||a.grain<4))||sea&&!a.fleet)return false;
+ const way=S.epoch?approach(a,r.id):null;if(S.epoch&&!way&&(!paid||outcome===undefined))return false;
+ let b=sim.n(r.owner),sea=S.epoch?atSea(a,r,way):!G.adj[r.id].some(e=>!e.sea&&S.R[e.r].owner===a.i);
+ if(a.army<3||(!paid&&(a.cash<12||a.grain<4))||!S.epoch&&sea&&!a.fleet)return false;
  if(!paid){a.cash-=12;a.grain-=4;}
  let bonus=plan===0?a.army*.25:plan===1?a.gun*3+r.fort:a.horse*3;
  const support=n=>sim.allies(n.i).reduce((v,i)=>v+(sim.n(i).alive?2:0),0);
@@ -117,7 +118,7 @@ function attack(a,r,plan,outcome,paid=false){
  let won=outcome??(power>=defense),loss=Math.min(a.army,won?1:3),other=Math.min(b.army,won?3:1);a.army-=loss;b.army-=other;if(S.epoch){if(loss)a.army+=healed(a);if(other)b.army+=healed(b)}
  if(won){r.owner=r.ctrl=a.i;r.fort=0;a.stab-=2;b.stab-=4;if(b===me)a.taken=(a.taken||0)+1;
  if(b.cap===r.id){let next=sim.own(b.i)[0];if(next){b.cap=next.id;b.city=next.nm;}else{b.alive=false;S.wars=S.wars.filter(w=>!w.A.includes(b.i)&&!w.B.includes(b.i));S.trades=S.trades.filter(t=>!t.includes(b.i));for(let n of sim.live())sim.P(n.i,b.i).al=0;log(b.name+' has fallen.');if(b===me)S.over='Your government has fallen.'}}}
- let result=a.name+(won?' captured ':' failed to take ')+r.nm+' from '+b.name+'. Regiments lost '+loss+' / '+other+'.';log(result);return result
+ let result=a.name+(won?' captured ':' failed to take ')+r.nm+' from '+b.name+'. Struck from the rolls: '+a.name+' '+loss+', '+b.name+' '+other+' (regiments).';log(result);return result
 }
 const events={
  2:['Bread prices rise','A poor harvest has brought crowds to the markets.','Release 8 grain','Keep reserves'],
@@ -253,7 +254,8 @@ function openFrontiers(){
 function claimRoute(n,r){
  const land=G.adj[r.id].some(e=>!e.sea&&S.R[e.r].owner===n.i);
  if(!land&&(!n.fleet||!G.land[r.id].coast||!sim.own(n.i).some(x=>G.land[x.id].coast)))return null;
- return {time:itinerary(n,r.id,true).time+1,cost:land?20:35,land};
+ const way=itinerary(n,r.id,true);if(!way)return null;
+ return {time:way.time+1,cost:land?20:35,land};
 }
 function settle(n,r,mode='fight'){
  if(r.community&&mode==='buy'){

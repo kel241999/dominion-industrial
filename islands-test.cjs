@@ -9,7 +9,7 @@ function checkPorts(){
  check(ports().length===6&&S.extension.length===4,'port count '+S.seed);
  const all=new Set(ports().map(r=>r.id));
  for(const r of ports()){
-  check(G.land[r.id].coast&&itinerary(S.N[3],r.id,true).water,'sea approach');
+  const way=itinerary(S.N[3],r.id,true);check(G.land[r.id].coast&&(!way||way.water),'sea approach');
   for(const e of G.adj[r.id])check(e.sea||S.R[e.r].island===r.island,'mainland bridge')
  }
  check(S.routes.filter(t=>t.sea&&(all.has(t.a)||all.has(t.b))).length===4,'concessions')

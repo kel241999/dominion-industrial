@@ -161,9 +161,9 @@ function render(){
  if(S.civic.war?.ids.includes(r.id))html+=btn('Rebel control · Civil war',"openView('Laws')");
  else if(n===me)html+='<div class="row">'+btn('Fortify · £25','me.cash-=25;S.R[selected].fort++;save();render()','',me.cash<25||r.fort>=5)+btn('Recruit forces',"openView('Military')")+(me.station?btn('Build a station',"openView('Power')"):'')+'</div>';
  else{
- let p=sim.P(me.i,n.i),op=sim.O(n.i,me.i),sea=!G.adj[r.id].some(x=>!x.sea&&S.R[x.r].owner===me.i);
+ let p=sim.P(me.i,n.i),op=sim.O(n.i,me.i),way=itinerary(me,r.id,true);
  html+=(S.age?'<div class="slot">'+flag(n,54)+'<div><b>'+safe(n.name)+'</b><span>'+regimes[regimeOf(n)][0]+' · '+aims[aimOf(n)][0]+'. '+aims[aimOf(n)][1]+'</span></div></div>':'')+stats({Relations:Math.round(op),Infantry:n.army,Frigates:n.fleet,Provinces:sim.own(n.i).length})+(S.age?'<p>Staff estimate · '+oddsText(weigh(me,n))+(Object.keys(n.br||{}).length?' · '+Object.keys(n.br).length+(Object.keys(n.br).length>1?' branches':' branch')+' of service':'')+'</p>':'')+'<hr>';
- if(sim.war(me.i,n.i))html+='<p>'+(sea?'Overseas landing · Fleet required':'Land frontier')+' · Depart now · '+Math.max(1,Math.round(itinerary(me,r.id,true).days??itinerary(me,r.id,true).time*30))+' days on the road · Costs £12 and 4 grain. You have '+me.army+' infantry and '+me.grain+' grain.</p><div class="grid">'+['March · 3D','March · Auto'].map((t,i)=>btn(t,i?'depart(false)':'depart(true)',i?'':'gold')).join('')+btn('Send peace terms',"relation('peace')")+'</div>';
+ if(sim.war(me.i,n.i))html+='<p>'+marchText(way,r)+' You have '+me.army+' infantry and '+me.grain+' grain.</p><div class="grid">'+['March · 3D','March · Auto'].map((t,i)=>btn(t,i?'depart(false)':'depart(true)',i?'':'gold',!way)).join('')+btn('Send peace terms',"relation('peace')")+'</div>';
  else html+='<div class="grid">'+btn('Send envoy · £15',"relation('gift')",'',me.cash<15)+btn('Trade · +25 needed',"relation('trade')",'',op<25||S.trades.some(t=>t.includes(n.i)&&t.includes(me.i)))+btn(p.al?'Allied':'Alliance · +50 needed',"relation('alliance')",'',op<50||p.al)+btn(sim.deal(me.i,n.i,'nap')?'Truce active':'Send declaration',"relation('war')",'',!!sim.deal(me.i,n.i,'nap'))+'</div>'
  if(me.photo&&sim.war(me.i,n.i))html+=sim.year()<1855?'<p>Field photography opens in 1855.</p>':surveyed(r.id)?'<p>Photographic survey · +15% attack · '+(S.culture.survey.until-S.mo)+' mo left</p>':btn('Photograph defenses · £15','action(photograph)','',me.cash<15)+'<p>+15% attack for 12 months. Replaces your previous survey.</p>';
  html+=correspondence(n)+officePanel(n)+lawPanel(n)+(S.age?'<hr><p>'+dossier[n.i][0]+'</p>':'')
@@ -343,4 +343,12 @@ function islandPorts(){
 function toolRow(){
  const t=document.querySelector('.tools'),h='<button onclick="home()" aria-label="Home province">'+svg(icons.home)+'</button><button onclick="fit()" aria-label="Whole atlas">'+svg(icons.globe)+'</button><button onclick="zoom(1.45)" aria-label="Closer">'+svg(icons.plus)+'</button><button onclick="zoom(.69)" aria-label="Farther">'+svg(icons.minus)+'</button><button class="'+(modeBar?'on':'')+'" onclick="modeBar=!modeBar;render()" aria-label="Map layers">'+svg(icons.layers)+'</button>'+(S.age?'<button class="'+(view==='Orbit'?'on':'')+'" onclick="openView(\'Orbit\')" aria-label="Orbit desk">'+svg(icons.Orbit)+'</button>':'')+(modeBar?'<div class="modes">'+Object.entries(modes).filter(([k])=>S.age||['nations','terrain','goods'].includes(k)).map(([k,n])=>btn(n,"setMode('"+k+"')",mode===k?'active':'')).join('')+'</div>':'');
  if(t.shown!==h){t.shown=h;t.innerHTML=h}
+}
+
+/* what the staff says about the road before anyone walks it */
+function marchText(way,r){
+ if(!way)return me.fleet?'<b>No way there.</b> Neutral countries will not let your army through. Make an ally on the road, or fight your way across.':'<b>No way there on foot.</b> Build a fleet, or win the countries between.';
+ const via=way.path.map((i,k)=>way.sail?.[k]?null:S.R[i]).slice(1,-1).filter(q=>q&&q.owner!==me.i&&q.owner!==r.owner),who=[...new Set(via.map(q=>q.owner<0?'open country':S.N[q.owner].name))].slice(0,3);
+ const how=way.landing?(atSea(me,r,way)?'By sea. Their fleet will be waiting off the coast.':'By sea, with a landing nobody can stop with ships.'):way.water?'By sea for part of the way, then overland. Fought on land.':'Overland. Fought on land.';
+ return how+(who.length?' Through '+who.join(', ')+'.':'')+' '+way.days+' days · £12 and 4 grain.'
 }

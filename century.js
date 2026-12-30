@@ -225,7 +225,7 @@ function statecraft(n){
   if(foe!==me&&(age>=18&&q.chance(.10)||age>=6&&w<.62&&q.chance(.22)||n.cash<-60&&q.chance(.3))){sendOrder(n,foe,'peace');return}
   if(foe===me&&(n.asked||0)<S.mo&&(age>=14&&w<.8&&q.chance(.08)||(n.taken||0)>=2)){const won=(n.taken||0)>=2;n.taken=0;n.rest=S.mo+10;n.asked=S.mo+20;tell('peace',{n:n.i,won});return}
   if((n.rest||0)>S.mo)return;
-  if(n.army>=5&&q.chance(w>1.35?.24:w>.85?.16:.05)){const r=mostWanted(n,foe)||q.pick(sim.own(foe.i));if(r){n.rest=S.mo+6}if(r)sendOrder(n,foe,'march',r.id,false,r.fort>1&&n.gun>2?1:n.horse>4?2:0)}
+  if(n.army>=5&&q.chance(w>1.35?.24:w>.85?.16:.05)){const r=mostWanted(n,foe)||q.pick(sim.own(foe.i));if(r&&S.epoch&&!approach(n,r.id)){n.rest=S.mo+2;return}if(r){n.rest=S.mo+6}if(r)sendOrder(n,foe,'march',r.id,false,r.fort>1&&n.gun>2?1:n.horse>4?2:0)}
   return}
  const bold=boldness(n);if(q.chance(.013*bold)&&n.army>=8&&n.stab>45&&(n.rest||0)<S.mo){
   const T=sim.neigh(n.i).filter(i=>i>=0&&!sim.P(n.i,i).al&&S.N[i].alive&&!S.N[i].deterrent&&!cold(n,S.N[i])&&!sim.deal(n.i,i,'nap')&&!S.trades.some(t=>t.includes(n.i)&&t.includes(i)&&bold<.7)).map(i=>S.N[i]).map(t=>[weigh(n,t)-sim.O(n.i,t.i)/160,t]).sort((a,b)=>b[0]-a[0])[0];

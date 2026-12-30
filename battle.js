@@ -4,7 +4,7 @@ let frameId,lastTime=0,War3=null,acc=0,uiT=0,aim=null,slowN=0,fastN=0,sortie0=nu
 const FR=D.Front,FT=FR.T,drillPlan={year:1863,terr:'',foe:1,sea:false};
 const LANDS={plains:'Open plains',farm:'Farmland',forest:'Deep forest',hills:'Hill country',mount:'Mountain pass',desert:'Desert canyon',tundra:'Frozen north',marsh:'Wetlands'};
 function practice(sea){const p=drillPlan;launchField(true,sea===undefined?p.sea:!!sea)}
-function fight(){const r=S.R[selected];launchField(false,!G.adj[r.id].some(e=>!e.sea&&S.R[e.r].owner===me.i))}
+function fight(){const r=S.R[selected];launchField(false,S.epoch?atSea(me,r):!G.adj[r.id].some(e=>!e.sea&&S.R[e.r].owner===me.i))}
 function weatherFor(seed,terr,mo){const q=new D.Rng('sky:'+seed+mo),cold=.5+.5*Math.cos(mo%12/12*6.283);return q.weighted(['clear','rain','snow','fog','dust'],k=>({clear:6,rain:terr==='desert'?0:1.3*(1.1-cold),snow:(terr==='tundra'||terr==='mount'?2.4:.8)*Math.max(0,cold-.55)*(terr==='desert'?0:1)*2,fog:.7,dust:terr==='desert'?2:0}[k]))}
 /* what drill and numbers are worth on the field. Weapons speak for themselves there */
 function mettle(n,army){return C(.74+Math.min(44,army)*.0125,.74,1.32)*(1+.02*Object.keys(n.br||{}).length)*(n.stab<35?.92:1)}
@@ -25,7 +25,7 @@ function launchField(drill,sea,civil=false){
 function enterField(f){
  stop();cancelMap();
  if(!f||f.v!==2){/* battles saved by the first edition cannot be fought on here. The expedition waits for new orders */if(f?.civil){me.cash+=12;me.grain+=4}delete S.field;field=null;return}
- showGround(false);field=f;f.paused=true;aim=null;acc=0;lastTime=0;uiT=0;FR.open(f);f.sel??=[];
+ showGround(false);field=f;{const al=$('alerts');if(al)al.hidden=true}f.paused=true;aim=null;acc=0;lastTime=0;uiT=0;FR.open(f);f.sel??=[];
  hud.hidden=nav.parentElement.hidden=start.hidden=document.querySelector('.tools').hidden=true;panel.innerHTML='';notice.textContent='';$('command').hidden=false;$('command').innerHTML='';
  raise(f.t<1);D.audio?.mood?.('battle');fieldUI(true);paintField();cancelAnimationFrame(frameId);frameId=requestAnimationFrame(fieldFrame)
 }
@@ -73,7 +73,7 @@ function fieldUI(fresh){
 }
 function armed(f,u){const B=FT[u.t];return B.rifle?FR.ARM[f.kit[u.s].rifle][0]:B.ty==='melee'?'Sabres':B.b}
 function stateOf(f,u){return u.rout?'Broken, running':u.sup>70?'Pinned down':u.form==='square'?'In square':[FR.coverName(f,u),u.ord?({move:'Moving to your order',atk:u.charge>f.t?'Charging':'Attacking',hold:'Holding'}[u.ord.k]):u.why||'Ready'].filter(Boolean).join(' · ')}
-function tally(f){const n=s=>f.lost[s],b=f.units.filter(u=>!u.s&&u.hp>0).sort((x,y)=>y.kl-x.kl)[0];return'<div class="stats">'+[['Lost',n(0)],['Destroyed',n(1)],['Morale',Math.max(0,Math.round(f.mor[0]))+'%'],['Minutes',(f.t/60).toFixed(1)]].map(([k,v])=>'<div><small>'+k+'</small>'+v+'</div>').join('')+'</div>'+(b&&b.kl>40?'<p>Mentioned in dispatches: the '+FT[b.t].n.toLowerCase()+'.</p>':'')}
+function tally(f){const n=s=>f.lost[s],b=f.units.filter(u=>!u.s&&u.hp>0).sort((x,y)=>y.kl-x.kl)[0];return'<div class="stats">'+[['Units lost',n(0)],['Enemy units broken',n(1)],['Morale',Math.max(0,Math.round(f.mor[0]))+'%'],['Minutes',(f.t/60).toFixed(1)]].map(([k,v])=>'<div><small>'+k+'</small>'+v+'</div>').join('')+'</div>'+(b&&b.kl>40?'<p>Mentioned in dispatches: the '+FT[b.t].n.toLowerCase()+'.</p>':'')}
 function pauseField(){const f=field;if(f.done)return;f.paused=!f.paused;if(!f.paused&&f.t===0){f.info='Tap a unit, then the ground or an enemy. Units you leave alone are led by their officers.';D.audio?.play?.('drum');if(War3)War3.cam.in=0}fieldUI()}
 function stance(k){const f=field;f.stance[0]=k||(f.stance[0]==='Advance'?'Hold':'Advance');f.brain=[0,f.brain?.[1]||.5];for(const u of f.units)if(!u.s)u.keep=0;D.audio?.play?.('tap');fieldUI()}
 function unitOrder(k){FR.order(field,field.sel,{k});fieldUI()}
