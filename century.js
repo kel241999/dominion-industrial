@@ -148,9 +148,13 @@ function labor(k){
  if(k==='refuse'){B.mood=C(B.mood-6,0,100);if(B.dem)B.dem.due=Math.min(B.dem.due,S.mo+2);return'They will not wait long'}
 }
 /* ---------- slavery: what it earned, what it did, and how it ends ---------- */
-const lotPrice=n=>Math.round((hid(n)===19?20+C(sim.year()-1850,0,10)*1.5:18)*(1-n.sl.ab/260)*(S.civic?.war&&n===me?.35:1)*(n.sl.birth?.7:1));
+/* what a harvest fetches moves up and down, and the price of the people who bring it in moves with it. The size of the swings is the game's own */
+const cottonYears=[[1850,1.15],[1852,.88],[1857,1.25],[1858,1.05],[1861,1.3],[1864,1.8],[1867,1.3],[1872,1.05],[1880,.82],[1895,.65]];
+function cropPrice(n){const m=S.mo,h=(D.hash(S.seed+'crop'+n.i)>>>0)%628/100,wave=1+.17*Math.sin(m/19+h)+.08*Math.sin(m/6.3+h*2);if(hid(n)!==19)return+wave.toFixed(2);const y=1800+m/12,k=cottonYears.findIndex(q=>q[0]>y);if(k<1)return k<0?.65:1.15;const[a,b]=[cottonYears[k-1],cottonYears[k]];return+(D.lerp(a[1],b[1],(y-a[0])/(b[0]-a[0]))+(wave-1)*.25).toFixed(2)}
+const cropWord=v=>v>1.15?'dear':v>1.04?'rising':v>.95?'steady':v>.84?'falling':'cheap';
+const lotPrice=n=>Math.round((.35+.65*cropPrice(n))*(hid(n)===19?20+C(sim.year()-1850,0,10)*1.5:18)*(1-n.sl.ab/260)*(S.civic?.war&&n===me?.35:1)*(n.sl.birth?.7:1));
 const buyoutCost=(n=me)=>Math.round(n.sl.p*(hid(n)===19?.42:hid(n)===5?1.3:.4));
-function bondage(n){const s=n.sl;if(!s||n.emancipated)return 0;const D2=[.82,1,1.24][s.drive];return yieldAt(n)*(s.p/heldAt(n))*D2*(1-s.res/210)*(n===me&&S.civic.war?.45:1)}
+function bondage(n){const s=n.sl;if(!s||n.emancipated)return 0;const D2=[.82,1,1.24][s.drive];return yieldAt(n)*(s.p/heldAt(n))*D2*cropPrice(n)*(1-s.res/210)*(n===me&&S.civic.war?.45:1)}
 const gang=(n,k)=>n.sl&&!n.emancipated&&n.sl.use===k?n.sl.st/10*[.82,1,1.24][n.sl.drive]*(1-n.sl.res/160):0;
 /* free labor starts poorer and ends richer, and land, schools and the vote decide how soon */
 function freedom(n){const s=n.sl;if(!s?.free)return 0;const f=s.free,a=C((sim.year()-f.y)/18,0,1),lift=(f.land?.22:0)+(f.school?.2:0)+(f.vote?.16:0)-(f.code?.18:0);return yieldAt(n)*(.52+a*(.66+lift))}
@@ -219,6 +223,8 @@ const might=(n,b)=>(n.army+n.gun*2.2+n.horse+n.fleet*.5+3)*combatFactor(n,b,fals
 const bloc=n=>sim.allies(n.i).map(i=>S.N[i]).filter(b=>b.alive);
 function weigh(n,t){/* how a war with t looks from here */const mine=might(n,t)+.35*bloc(n).reduce((a,b)=>a+might(b,t),0),his=might(t,n)+.45*bloc(t).reduce((a,b)=>a+might(b,n),0)+3*S.R[t.cap].fort;return mine/Math.max(1,his)*(sim.atWar(t.i)?1.25:1)}
 function mostWanted(n,foe){/* a province worth taking and within reach */let best=null,m=-1e9;for(const r of sim.own(foe.i)){const near=G.adj[r.id].some(e=>!e.sea&&S.R[e.r].owner===n.i),sea=!near;if(sea&&!(n.fleet>2&&G.land[r.id].coast)&&!(S.epoch&&approach(n,r.id)))continue;const v=r.pop*2+r.farm+r.mine*1.5+(foe.cap===r.id?3+(weigh(n,foe)>1.6?5:-4):0)-r.fort*2.4-(sea?4:0)+(r.core===n.i?5:0)+luck('w'+n.i+r.id).r(0,2);if(v>m){m=v;best=r}}return best}
+/* why they came: said in the papers on the day */
+function motive(n,t){const back=sim.own(t.i).find(r=>r.core===n.i),r=back||mostWanted(n,t);if(back)return'It wants '+back.nm+' back.';if(sim.O(n.i,t.i)<-45)return'There is old blood between them.';if(sim.own(t.i).length>S.R.length/sim.live().length*1.9)return'It fears how large '+t.name+' has become.';return r?'It wants the '+(r.mine>.42?'coal and iron':r.farm>1?'grain':'harbor and the mills')+' of '+r.nm+'.':'Nobody has given a reason.'}
 function statecraft(n){
  const q=luck('st8'+n.i),foes=sim.live().filter(b=>sim.war(n.i,b.i)),foe=foes[0];
  if(foe){const w=weigh(n,foe),age=S.mo-sim.war(n.i,foe.i).since;
@@ -229,7 +235,7 @@ function statecraft(n){
   return}
  const bold=boldness(n);if(q.chance(.013*bold)&&n.army>=8&&n.stab>45&&(n.rest||0)<S.mo){
   const T=sim.neigh(n.i).filter(i=>i>=0&&!sim.P(n.i,i).al&&S.N[i].alive&&!S.N[i].deterrent&&!cold(n,S.N[i])&&!sim.deal(n.i,i,'nap')&&!S.trades.some(t=>t.includes(n.i)&&t.includes(i)&&bold<.7)).map(i=>S.N[i]).map(t=>[weigh(n,t)-sim.O(n.i,t.i)/160,t]).sort((a,b)=>b[0]-a[0])[0];
-  if(T&&T[0]>1.12+.5*(1-bold)){worldHeat(1.5);if(T[1]===me&&!S.age.warned?.[n.i]){S.age.warned={...S.age.warned,[n.i]:S.mo};tell('ultimatum',{n:n.i})}else sendOrder(n,T[1],'war')}}
+  if(T&&T[0]>1.12+.5*(1-bold)){worldHeat(1.5);if(T[1]===me&&!S.age.warned?.[n.i]){S.age.warned={...S.age.warned,[n.i]:S.mo};tell('ultimatum',{n:n.i})}else{n.why={i:T[1].i,t:motive(n,T[1])};sendOrder(n,T[1],'war')}}}
  /* no one likes a giant: the neighbors of the largest power find each other */
  if(S.mo%12===n.i%12){const L=sim.live().slice().sort((a,b)=>sim.own(b.i).length-sim.own(a.i).length),big=L[0],mean=S.R.length/L.length;if(n!==big&&(!made()||ruleOf('hard')>1||big!==me)&&sim.own(big.i).length>mean*2.1&&sim.neigh(n.i).includes(big.i)){sim.op(n.i,big.i,-8);const pal=sim.neigh(big.i).map(i=>S.N[i]).filter(b=>b&&b!==n&&b!==me&&b.alive&&b!==big&&!sim.P(n.i,b.i).al&&!sim.war(n.i,b.i)).sort((a,b)=>might(b,big)-might(a,big))[0];if(pal&&q.chance(.18)){sim.P(n.i,pal.i).al=1;if(big===me||sim.neigh(me.i).includes(n.i))log(n.name+' and '+pal.name+' sign a pact against '+big.name+'.')}}
   /* trade where it pays */const t=sim.neigh(n.i).map(i=>S.N[i]).find(b=>b&&b!==me&&b.alive&&!sim.war(n.i,b.i)&&sim.O(n.i,b.i)>-10&&!S.trades.some(z=>z.includes(n.i)&&z.includes(b.i)));if(t&&q.chance(.35)&&S.trades.length<26)S.trades.push([n.i,t.i]);

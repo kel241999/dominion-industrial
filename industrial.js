@@ -105,7 +105,7 @@ function budget(n,billing=false){
  let expense=stateCost(n,income)+ageCost(n)+(n===me?patronageCost(billing):0)+Math.ceil((n.army*.6+n.fleet+n.gun+n.horse)*rgv(n,'arms',1)+n.school+n.rights+sim.warsOf(n.i).length*4);
  return {income,expense,net:income-expense,active}
 }
-function war(a,b){sim.P(a.i,b.i).al=0;S.trades=S.trades.filter(t=>!(t.includes(a.i)&&t.includes(b.i)));S.wars.push({A:[a.i],B:[b.i],since:S.mo});if(S.age)worldHeat(2.5);sim.op(a.i,b.i,-90);sim.op(b.i,a.i,-90);log(a.name+' declares war on '+b.name+'.')}
+function war(a,b){sim.P(a.i,b.i).al=0;S.trades=S.trades.filter(t=>!(t.includes(a.i)&&t.includes(b.i)));S.wars.push({A:[a.i],B:[b.i],since:S.mo});if(S.age)worldHeat(2.5);sim.op(a.i,b.i,-90);sim.op(b.i,a.i,-90);log(a.name+' declares war on '+b.name+'.'+(a.why?.i===b.i?' '+a.why.t:''));delete a.why}
 function peace(a,b){let w=sim.war(a.i,b.i);S.wars=S.wars.filter(x=>x!==w);if(S.age)worldHeat(-2);log(a.name+' and '+b.name+' sign peace.')}
 function attack(a,r,plan,outcome,paid=false){
  const way=S.epoch?approach(a,r.id):null;if(S.epoch&&!way&&(!paid||outcome===undefined))return false;
@@ -300,7 +300,7 @@ function frontierTurn(){
 const slaveryLaws={
  0:'British Caribbean colonies',
  5:'Spanish Cuba',
- 6:'Portuguese Brazil',
+ 6:'Brazil, which stays under Lisbon in this game. In real history it was independent from 1822',
  8:'Danish West Indies',
  19:'Some US states, including Virginia and Georgia'
 };
